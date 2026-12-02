@@ -1,10 +1,8 @@
 import type { NextRequest } from "next/server";
 import { getActiveProfile, jobsCsvPath } from "@/server/profile";
 import { readJobs } from "@/server/csv";
-import { listResumes, lockResumeUnlocked } from "@/server/resumes/library";
-import { withResumeMutation } from "@/server/resumes/mutation-lock";
+import { attachResume, readSubmittedResumeState } from "@/server/job-documents";
 import { isValidTag } from "@/shared/lib/tag";
-import { matchesSubmittedCopy, readSubmitted, submittedLiveResume, writeSubmitted, writeSubmittedUnlocked } from "@/server/submitted";
 
 type Context = { params: Promise<{ jobId: string }> };
 
@@ -26,17 +24,7 @@ export async function GET(_request: NextRequest, { params }: Context) {
     return Response.json(NO_JOB, { status: 404 });
   }
 
-  const submitted = await readSubmitted(profile, jobId);
-  if (!submitted) {
-    return Response.json({ submitted: null, changed: false });
-  }
-
-  const resumes = await listResumes(profile);
-  const frozen = resumes.find((meta) => matchesSubmittedCopy(submitted, meta));
-  if (!frozen) return Response.json({ submitted, changed: true, available: false });
-  const live = submittedLiveResume(resumes, frozen);
-  const changed = !live || live.textHash !== submitted.textHash;
-  return Response.json({ submitted, changed, available: true, resumeTag: live?.tag ?? frozen.tag });
+  return Response.json(await readSubmittedResumeState(profile, jobId));
 }
 
 export async function PUT(request: NextRequest, { params }: Context) {
@@ -59,29 +47,9 @@ export async function PUT(request: NextRequest, { params }: Context) {
     return Response.json(NO_JOB, { status: 404 });
   }
 
-  if (tag === null) {
-    await writeSubmitted(profile, jobId, null);
-    return Response.json({ submitted: null, changed: false });
-  }
-
-  return withResumeMutation(profile, async () => {
-    const locked = await lockResumeUnlocked(profile, tag);
-    if (!locked.ok) {
-      return locked.reason === "exists"
-        ? Response.json({ error: "A resume with this tag already exists.", reason: "exists" }, { status: 409 })
-        : Response.json(NO_RESUME, { status: 404 });
-    }
-    const resumes = await listResumes(profile);
-    const meta = resumes.find((item) => item.tag === locked.tag);
-    if (!meta) return Response.json(NO_RESUME, { status: 404 });
-
-    const submitted = await writeSubmittedUnlocked(profile, jobId, {
-      tag: locked.tag,
-      version: meta.version,
-      textHash: meta.textHash,
-      snapshotId: meta.snapshotId,
-    });
-    const resumeTag = submittedLiveResume(resumes, meta)?.tag ?? meta.tag;
-    return Response.json({ submitted, changed: false, available: true, resumeTag });
-  });
+  const result = await attachResume(profile, jobId, tag);
+  if (result.ok) return Response.json(result.state);
+  return result.reason === "exists"
+    ? Response.json({ error: "A resume with this tag already exists.", reason: "exists" }, { status: 409 })
+    : Response.json(NO_RESUME, { status: 404 });
 }

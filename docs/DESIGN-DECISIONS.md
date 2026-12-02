@@ -5,7 +5,7 @@ This record captures JobNest's durable design decisions and why they were made. 
 ## Data and storage
 
 - **Local flat files.** Each profile owns its files, with jobs stored in `jobs.csv`. The app runs on localhost without a database or authentication, so users can inspect and back up their search data with ordinary file tools.
-- **Stable job identity.** A scraped job ID combines a company/title slug with a short MD5 hash of the posting URL when available. Once assigned, `job_id` is immutable because application history and resume submissions refer to it.
+- **Stable job identity.** A scraped job ID combines a company/title slug with a short hash. Once assigned, `job_id` is immutable because application history and resume submissions refer to it.
 - **Incremental upsert.** A scrape adds jobs and refreshes existing postings while preserving `status`, `status_updated_at`, `location`, and `job_id`. This protects application state, standardized locations, and existing references. `--overwrite` is the only scrape path that replaces the dataset.
 - **Shared CSV contract.** `schema/jobs.json` defines the column order and facet enums for Python and TypeScript. Cells stay strings so blanks remain distinct from zero. Writers fill missing optional columns, and readers reject missing required columns so old files remain usable and malformed files surface clearly.
 - **In-house CSV parser.** The web app handles quoted commas, embedded newlines, escaped quotes, and common line endings in its own parser. This keeps the dependency surface small while preserving compatibility with Python output.
@@ -28,17 +28,21 @@ This record captures JobNest's durable design decisions and why they were made. 
 
 ## Resumes
 
-- **Originals, working text, and analyses are separate.** The library keeps the imported original and lets users edit working text independently. Saved fit analyses carry resume and job fingerprints so edits make stale results visible.
+- **Originals and working text are separate.** The library keeps the imported original and lets users edit working text independently.
 - **Locks create versions.** Edits stay in the live resume until a lock freezes a read-only snapshot. The first edit after a lock starts the next version. Forks and submissions can then refer to the exact text that existed at that point.
 - **Forks pin parent snapshots.** A fork has its own editable text and takes parent updates through an explicit three-way merge against its pinned base. Section-aware merging can preserve independent edits when headings move, and unresolved conflicts require a user decision before the fork changes.
 - **Per-application tailoring.** Reusable role forks hold relevant evidence, and application forks let users adapt wording and emphasis while preserving factual claims. Attaching a resume freezes the submitted version and keeps the record in `submitted.json`, so later edits preserve what was sent.
 - **Recoverable deletion and restore.** Removing snapshots and removing descendant forks are independent choices. Serialized mutations and journaled trash operations protect lineage during deletion and restore. Submission records survive removal of the frozen copy and show when it is unavailable.
 
+## Cover letters
+
+- **Linear versions per letter.** A sibling library keeps each letter's live text and frozen versions in one folder. Cover-letter submissions pin those versions through a separate index so they can track the exact text independently of the resume fork tree.
+- **Agent-first drafting via MCP.** The `draft-cover-letter` skill drafts letters and saves them through MCP for review and export in the app.
+
 ## Agent surfaces
 
 - **Read-only Python fallback.** `mcp_server.py` exposes `search_jobs` over stdio using the same query logic as the CLI. This keeps basic saved-job discovery available from the Python environment.
 - **Bundled Node MCP server.** The server in `web/mcp/` exposes workspace tools over stdio and reuses `web/server/` for domain operations. It can run independently of Next.js while sharing validation and storage behavior with the app.
-- **Local model preference.** A configured OpenAI-compatible endpoint selected by `LLM_BASE_URL` takes precedence over the hosted provider for optional fit analysis, so users can keep that work on their own machine.
 - **Semantic search deferred.** Text search and deterministic filters cover the current workflow. Future semantic search must run locally and keep resume and application data on the machine.
 
 ## Repository and tooling

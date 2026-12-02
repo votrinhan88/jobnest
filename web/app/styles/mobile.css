@@ -90,6 +90,7 @@
     height: auto;
     padding: 0;
     overflow: hidden;
+    background: var(--app-panel);
     border-bottom: none;
     border-right: 1px solid var(--app-border);
     transform: translateX(-100%);
@@ -362,6 +363,7 @@
 
   .jobs-table--cards td[data-label="Location"]::before,
   .jobs-table--cards td[data-label="Posted"]::before,
+  .jobs-table--cards td[data-label="Applied"]::before,
   .jobs-table--cards td[data-label="Salary"]::before,
   .jobs-table--cards td[data-label="Skipped"]::before {
     content: attr(data-label) ": ";
@@ -418,21 +420,89 @@
     display: none;
   }
 
-  /* Kanban: columns scroll sideways and snap. */
   .kanban-board {
     display: flex;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    gap: 12px;
-    padding: 0 16px 8px;
-    margin: 0 -16px;
-    scroll-padding-left: 16px;
+    flex-direction: column;
+    gap: 8px;
+    overflow: visible;
+    padding: 0;
+    margin: 0;
   }
 
   .kanban-col {
-    flex: 0 0 260px;
-    min-width: 260px;
-    scroll-snap-align: start;
+    flex: none;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .kanban-col:not(.kanban-col--open) .kanban-col-header {
+    border-bottom: none;
+  }
+
+  .kanban-col-toggle {
+    min-height: 44px;
+    padding: 8px 12px;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+
+  .kanban-col-chevron {
+    display: block;
+    transform: rotate(-90deg);
+  }
+
+  .kanban-col--open .kanban-col-chevron {
+    transform: rotate(0deg);
+  }
+
+  .kanban-col:not(.kanban-col--open) .kanban-cards {
+    display: none;
+  }
+
+  .kanban-col--open .kanban-cards {
+    min-height: 0;
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .kanban-col .job-card {
+    padding: 8px 10px;
+    gap: 2px;
+  }
+
+  .kanban-col .job-card-title {
+    display: block;
+    width: 100%;
+    min-height: 0;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .kanban-col .job-card-meta {
+    flex-direction: row;
+    align-items: baseline;
+    gap: 4px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .kanban-col .job-card-company,
+  .kanban-col .job-card-location {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--text-xs);
+    color: var(--app-ink-muted);
+  }
+
+  .kanban-col .job-card-location::before {
+    content: "·";
+    margin-right: 4px;
   }
 
   /* The dialog is full screen. */

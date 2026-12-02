@@ -3,6 +3,8 @@ import { makeDataDir, removeDataDir, seedProfile } from "./helpers";
 import { readJobs } from "@/server/csv";
 import { jobsCsvPath } from "@/server/profile-paths";
 import { readStatusLog } from "@/server/status-log";
+import { createCoverLetter } from "@/server/cover-letters/library";
+import { setSubmittedCoverLetter } from "@/server/submitted-cover-letters";
 import { writeSubmitted } from "@/server/submitted";
 import { McpToolError, resolveProfile } from "@/mcp/context";
 import { listProfilesTool } from "@/mcp/tools/profiles";
@@ -230,6 +232,8 @@ describe("get_job", () => {
       textHash: "abc123",
       snapshotId: "snap-1",
     });
+    await createCoverLetter("work", "acme-letter", "Cover letter body", { jobId: "j1" });
+    await setSubmittedCoverLetter("work", "j1", "acme-letter");
 
     const result = (await getJobTool.handler(
       { job_id: "j1" },
@@ -238,6 +242,7 @@ describe("get_job", () => {
       profile: string;
       job: Record<string, string>;
       submitted: { tag: string; snapshotId: string | null } | null;
+      submittedCoverLetter: { tag: string; version: number; textHash: string; at: string } | null;
     };
 
     expect(result.profile).toBe("work");
@@ -246,6 +251,10 @@ describe("get_job", () => {
     expect(result.submitted).toMatchObject({
       tag: "backend-v1",
       snapshotId: "snap-1",
+    });
+    expect(result.submittedCoverLetter).toMatchObject({
+      tag: "acme-letter",
+      version: 1,
     });
   });
 
@@ -259,9 +268,10 @@ describe("get_job", () => {
     const result = (await getJobTool.handler(
       { job_id: "j1" },
       { defaultProfile: "work" }
-    )) as { submitted: unknown };
+    )) as { submitted: unknown; submittedCoverLetter: unknown };
 
     expect(result.submitted).toBeNull();
+    expect(result.submittedCoverLetter).toBeNull();
   });
 
   it("throws not_found when job_id does not exist", async () => {

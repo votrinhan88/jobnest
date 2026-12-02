@@ -1,8 +1,8 @@
 import re
 import unicodedata
+from functools import cache
 
 import pandas as pd
-from jobspy.model import Country
 
 FACET_COLUMNS = ("country", "city", "work_mode", "seniority", "employment_type")
 
@@ -195,7 +195,7 @@ def _country_key(value) -> str:
     return re.sub(r"[^a-z0-9]+", "", _ascii(value).lower())
 
 
-_COUNTRY_KEYS = {_country_key(country.value) for country in Country} | {
+_COUNTRY_ALIASES = {
     "unitedstates",
     "unitedstatesofamerica",
     "unitedkingdom",
@@ -206,8 +206,15 @@ _COUNTRY_KEYS = {_country_key(country.value) for country in Country} | {
 }
 
 
+@cache
+def _country_keys() -> set[str]:
+    from jobspy.model import Country
+
+    return {_country_key(country.value) for country in Country} | _COUNTRY_ALIASES
+
+
 def _is_country(value) -> bool:
-    return _country_key(value) in _COUNTRY_KEYS
+    return _country_key(value) in _country_keys()
 
 
 def _is_true(value) -> bool:

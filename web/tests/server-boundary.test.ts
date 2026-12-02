@@ -8,8 +8,8 @@ const requireFromWeb = createRequire(path.join(root, "package.json"));
 const { preProcessFile } = requireFromWeb("typescript") as typeof import("typescript");
 
 const SERVER_LIB = [
-  "analysis", "analysis-store", "backfill", "config", "csv", "dismissed-boards", "file-ops", "hash", "manual-job",
-  "normalize-job", "notifications", "profile-settings", "profile", "resume-convert", "scheduler",
+  "backfill", "config", "csv", "dismissed-boards", "file-ops", "hash", "manual-job",
+  "normalize-job", "notifications", "profile-settings", "profile", "scheduler",
   "scrape-run", "scrape-runner", "scrape-status", "status-log", "submitted", "jobspy-version",
   "resumes/extract", "resumes/library", "resumes/meta-store", "resumes/mutation-lock",
   "resumes/snapshot-name", "resumes/trash",

@@ -6,7 +6,6 @@ from urllib.parse import urlsplit
 
 import requests
 from bs4 import BeautifulSoup
-from jobspy.linkedin.constant import headers
 from markdownify import markdownify
 
 from jobnest.storage.atomic_write import atomic_text
@@ -50,6 +49,8 @@ def _fetch_page(job_url: str, description_format: str) -> tuple[str, str, int | 
     host = (url.hostname or "").lower()
     if url.scheme not in {"http", "https"} or not re.fullmatch(r"(?:[a-z0-9-]+\.)?linkedin\.com", host) or not match:
         return "error", "", None, ""
+    from jobspy.linkedin.constant import headers
+
     response = requests.get(
         f"https://www.linkedin.com/jobs/view/{match[1]}",
         headers=headers,

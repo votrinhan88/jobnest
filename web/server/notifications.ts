@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import { atomicWriteFile, serializeFile } from "@/server/file-ops";
-import { notificationsPath } from "@/server/profile";
+import { notificationsPath } from "@/server/profile-paths";
 import type { FinishedCard, FinishedNotification } from "@/shared/types/notifications";
 
 export type { FinishedNotification, Notification } from "@/shared/types/notifications";

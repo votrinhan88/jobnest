@@ -39,7 +39,7 @@ vi.mock("@/server/scrape-status", () => ({
 }));
 vi.mock("@/server/config", () => ({ readConfig }));
 vi.mock("@/server/scrape-run", () => ({ readScrapeRun }));
-vi.mock("@/server/profile", () => ({
+vi.mock("@/server/profile-paths", () => ({
   profileDir: (p: string) => `/data/${p}`,
   jobsCsvPath: (p: string) => `/custom-data/${p}/jobs.csv`,
   scrapeLogPath: (p: string) => `/data/${p}/scrape.log`,
@@ -96,6 +96,19 @@ afterEach(async () => {
 });
 
 describe("startScrape", () => {
+  it("uses per-run overrides and can keep the child referenced until it finishes", async () => {
+    readScrapeStatus.mockResolvedValue({ status: "idle" });
+    const result = await startScrape("alice", {
+      overrides: { job: ["engineer"], location: ["Sydney"], results_wanted: 12 },
+      keepAlive: true,
+    });
+    expect(result).toEqual({ started: true });
+    expect(spawn.mock.calls[0][1]).toEqual(expect.arrayContaining([
+      "--job=engineer", "--location=Sydney", "--results_wanted=12", "--site_name=linkedin",
+    ]));
+    expect(spawn.mock.results[0].value.unref).not.toHaveBeenCalled();
+  });
+
   it("refuses to start when a scrape is already running", async () => {
     readScrapeStatus.mockResolvedValue({ status: "running", pid: 4242 });
     const result = await startScrape("alice");

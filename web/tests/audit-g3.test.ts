@@ -9,7 +9,6 @@ vi.mock("next/headers", () => headersMock);
 import { POST as createProfileRoute } from "@/app/api/profiles/route";
 import { DELETE as deleteProfileRoute, PATCH as renameProfileRoute } from "@/app/api/profiles/[name]/route";
 import { DELETE as deleteResumeRoute } from "@/app/api/resumes/[tag]/route";
-import { callModel } from "@/server/analysis";
 import { logBackfillEvent } from "@/server/backfill";
 import { validateConfig } from "@/server/config";
 import { addNotification, readNotifications } from "@/server/notifications";
@@ -158,21 +157,6 @@ describe("G3 web lib and API fixes", () => {
       params({ name: "work" })
     );
     expect(res.status).toBe(200);
-  });
-
-  it("M6: passes an AbortSignal timeout to outbound LLM fetch calls", async () => {
-    let seenSignal: AbortSignal | null | undefined;
-    await callModel({
-      system: "sys",
-      user: "usr",
-      apiKey: "test-key",
-      model: "claude-haiku-5-5",
-      fetchImpl: async (_url, init) => {
-        seenSignal = init.signal;
-        return new Response(JSON.stringify({ content: [{ type: "text", text: "ok" }] }), { status: 200 });
-      },
-    });
-    expect(seenSignal).toBeInstanceOf(AbortSignal);
   });
 
   it("M7: replays a pending recovery.json journal and restores moved folders", async () => {

@@ -244,6 +244,7 @@ def test_upsert_skips_add_facets_for_existing_rows_with_facets(tmp_path, monkeyp
 
 
 def test_linkedin_gate_treats_999_as_blocked(monkeypatch):
+    import jobspy.linkedin as linkedin
     class FakeResp:
         def __init__(self, code):
             self.status_code = code
@@ -253,24 +254,23 @@ def test_linkedin_gate_treats_999_as_blocked(monkeypatch):
         def request(self, *a, **kw):
             return FakeResp(codes.pop(0))
 
-    monkeypatch.setattr(linkedin_gate.linkedin, "RequestsRotating", FakeBase)
+    monkeypatch.setattr(linkedin, "RequestsRotating", FakeBase)
     gate = linkedin_gate.AdaptiveGate(ladder=(2, 4, 8), clean_to_step_down=10, clock=lambda: 100.0, sleep=lambda d: None)
     linkedin_gate.install(gate=gate)
 
-    client = linkedin_gate.linkedin.RequestsRotating()
+    client = linkedin.RequestsRotating()
     resp = client.request("GET", "https://www.linkedin.com/jobs")
     assert resp.status_code == 200
     assert gate.gap == 4
 
 
-def test_upsert_flattens_duplicate_of_chain_on_role_match(tmp_path):
-    path = tmp_path / "jobs.csv"
+def test_upsert_flattens_duplicate_of_chain_on_role_match(mocker):
     s = JobScraper()
     old = s._add_metadata(pd.DataFrame([{
         "site": "linkedin", "id": "1", "title": "Engineer", "company": "Acme",
         "location": "Sydney, Australia", "job_url": "https://example.com/old",
     }]))
-    old.to_csv(path, index=False)
+    mocker.patch("jobnest.jobs.upsert.pd.read_csv", return_value=old)
     old_id = old.loc[0, "job_id"]
 
     fresh = s._add_metadata(pd.DataFrame([
@@ -278,7 +278,7 @@ def test_upsert_flattens_duplicate_of_chain_on_role_match(tmp_path):
         {"site": "glassdoor", "id": "3", "title": "Engineer", "company": "Acme", "location": "Sydney, Australia", "job_url": "https://example.com/new2"},
     ]))
     fresh = s._mark_role_duplicates(fresh)
-    combined = s._upsert(fresh, str(path), overwrite=False)
+    combined = s._upsert(fresh, "jobs.csv", overwrite=False)
     dups = combined[combined["job_id"] != old_id]
     assert dups["duplicate_of"].tolist() == [old_id, old_id]
 

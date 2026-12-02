@@ -14,7 +14,7 @@ import {
 } from "@/server/resumes/library";
 import { snapshotsOf } from "@/shared/lib/resumes/snapshots";
 import { listTrash, restoreTrash } from "@/server/resumes/trash";
-import { makeDataDir, removeDataDir, seedProfile } from "./helpers";
+import { immediateTimers, makeDataDir, removeDataDir, seedProfile } from "./helpers";
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -43,10 +43,12 @@ describe("resume mutation rollback and serialization", () => {
       }
       return realRename(from, to);
     });
+    const retryDelays = immediateTimers();
     try {
       await expect(renameResume("alice", "a", "base")).rejects.toThrow("busy");
     } finally {
       spy.mockRestore();
+      retryDelays.mockRestore();
     }
     expect(await tags()).toEqual(["a", "a-v1"]);
     expect(await meta("a")).toMatchObject({ tag: "a" });

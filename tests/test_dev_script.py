@@ -80,3 +80,40 @@ def test_quick_skips_the_build_and_runs_only_affected_web_tests():
         ("web", ["pnpm", "exec", "tsc", "--noEmit"]),
         ("web", ["pnpm", "test:quick"]),
     ]
+
+@pytest.mark.parametrize("local", [True, False])
+def test_python_tools_use_local_environment_when_present(tmp_path, monkeypatch, local):
+    python = tmp_path / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    if local:
+        python.parent.mkdir(parents=True)
+        python.touch()
+    monkeypatch.setattr(dev, "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(dev.shutil, "which", lambda name: None)
+    calls = []
+
+    def run(argv, *, cwd):
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(subprocess, "run", run)
+    assert dev.main(["lint"]) == 0
+    assert dev.main(["test"]) == 0
+    assert calls == ([
+        [str(python), "-m", "ruff", "check", "."],
+        [str(python), "-m", "mypy"],
+        [str(python), "-m", "pytest"],
+    ] if local else [
+        ["uv", "run", "ruff", "check", "."],
+        ["uv", "run", "python", "-m", "mypy"],
+        ["uv", "run", "python", "-m", "pytest"],
+    ])
+
+
+def test_each_step_and_the_total_report_their_duration(monkeypatch, capsys):
+    ticks = iter([0.0, 0.0, 2.0, 2.0, 5.5, 5.5])
+    monkeypatch.setattr(dev.time, "perf_counter", lambda: next(ticks))
+    monkeypatch.setattr(subprocess, "run", lambda argv, cwd=None, **k: subprocess.CompletedProcess(argv, 0))
+    assert dev.main(["lint"]) == 0
+    out = capsys.readouterr().out
+    assert "2.0s" in out and "3.5s" in out
+    assert "total 5.5s" in out

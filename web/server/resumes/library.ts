@@ -20,7 +20,6 @@ import {
 import { planResumeDelete, type DeleteOptions } from "@/shared/lib/resumes/delete-plan";
 import { withResumeMutation } from "./mutation-lock";
 import { snapshotTag } from "./snapshot-name";
-import { renameAnalysesUnlocked } from "../analysis-store";
 import { renameSubmittedTagUnlocked } from "../submitted";
 import { isDirectory, listResumes, META_FILE, readMeta, TEXT_FILE, writeMeta } from "./meta-store";
 import { isLockedText, isReservedTag, newestSnapshot, resumeTagOf, snapshotBelongsTo, snapshotsOf } from "@/shared/lib/resumes/snapshots";
@@ -93,10 +92,6 @@ export interface PropagateResult {
 export type PropagateOutcome =
   | PropagateResult
   | { ok: false; reason: "invalid_tag" | "not_found" | "locked" };
-
-export type RewriteResult =
-  | { ok: true; text: string }
-  | { ok: false; reason: "not_found" | "ambiguous" };
 
 export type DeleteResult =
   | { ok: true; orphaned: string[]; entryId: string; removedTags: string[] }
@@ -236,7 +231,6 @@ export async function renameResume(profile: string, from: string, to: string): P
     const result = await renameResumeUnlocked(profile, from, to);
     if (result.ok) {
       for (const [oldTag, newTag] of Object.entries(result.moves)) {
-        await renameAnalysesUnlocked(profile, oldTag, newTag);
         await renameSubmittedTagUnlocked(profile, oldTag, newTag);
       }
     }
@@ -644,24 +638,4 @@ export async function saveResumeTextUnlocked(profile: string, tag: string, text:
 
   const next = await writeText(profile, meta, cleaned);
   return { ok: true, version: next.version };
-}
-
-// Exact match only: a changed or repeated line must never be replaced by guess.
-export function applyRewrite(text: string, original: string, suggested: string): RewriteResult {
-  const target = original.trim();
-  if (target === "") return { ok: false, reason: "not_found" };
-  const parts = text.split(/(\r?\n)/);
-  const matches: number[] = [];
-  for (let index = 0; index < parts.length; index += 2) {
-    const line = parts[index];
-    const prefix = line.match(/^(\s*)([-*+•]\s+)?(.*)$/);
-    if (prefix?.[3].trim() === target) matches.push(index);
-  }
-  if (matches.length === 0) return { ok: false, reason: "not_found" };
-  if (matches.length > 1) return { ok: false, reason: "ambiguous" };
-  const lineIndex = matches[0];
-  const line = parts[lineIndex];
-  const prefix = line.match(/^(\s*)([-*+•]\s+)?(.*)$/)!;
-  parts[lineIndex] = `${prefix[1]}${prefix[2] ?? ""}${suggested.trim()}`;
-  return { ok: true, text: parts.join("") };
 }

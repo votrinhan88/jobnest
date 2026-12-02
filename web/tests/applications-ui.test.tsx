@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, createEvent, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import ApplicationsPage from "@/app/applications/page";
-import userEvent from "@testing-library/user-event";
+
 import { renderToString } from "react-dom/server";
 import { TableView } from "@/features/applications/ui/table-view";
 import type { Job } from "@/server/csv";
@@ -12,6 +12,7 @@ import { KanbanView } from "@/features/applications/ui/kanban-view";
 import { COLUMNS } from "@/shared/lib/applications-types";
 import ArchivedPage from "@/app/archived/page";
 import { ToastProvider } from "@/shared/ui/toast";
+import { setupUserEvent, userEvent } from "@/tests/user-event";
 
 describe("applications-archive", () => {
   function job(overrides: Record<string, string> = {}) {
@@ -161,6 +162,27 @@ describe("applications-dialog", () => {
       await userEvent.click(await screen.findByRole("button", { name: "Applied Job" }));
       expect(screen.getByRole("dialog")).toBeInTheDocument();
     });
+
+    it("opens the shared dialog from a Gantt job title and restores focus on close", async () => {
+      window.localStorage.setItem("applications_view", "gantt");
+      vi.stubGlobal("fetch", vi.fn(async (url: string) =>
+        Response.json(url === "/api/jobs/log" ? [] : [{ ...job, status_updated_at: new Date().toISOString() }]),
+      ));
+      render(<ApplicationsPage />);
+      const title = await screen.findByRole("button", { name: "Applied Job" });
+      await userEvent.click(title);
+      expect(screen.getByRole("dialog")).toHaveTextContent("Acme");
+      await userEvent.keyboard("{Escape}");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      await waitFor(() => expect(title).toHaveFocus());
+    });
+
+    it("groups the mobile table metadata in display order", async () => {
+      window.localStorage.setItem("applications_view", "table");
+      vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url === "/api/jobs/log" ? [] : [job])));
+      render(<ApplicationsPage />);
+      expect(await screen.findByText("Location: Sydney · Applied: — · Salary: —")).toBeInTheDocument();
+    });
   });
 });
 
@@ -274,7 +296,7 @@ describe("applications-page-ui", () => {
       expect(kanban).toHaveAttribute("aria-pressed", "false");
 
       const row = (await screen.findByText("Frontend Engineer")).closest("tr")!;
-      expect(within(row).getByText("5 Sep")).toBeInTheDocument();
+      expect(await within(row).findByRole("cell", { name: "5 Sep" })).toBeInTheDocument();
 
       await userEvent.click(gantt);
       expect(gantt).toHaveAttribute("aria-pressed", "true");
@@ -443,6 +465,35 @@ describe("applications-table", () => {
       setup([job("a", "applied")], vi.fn(), Date.parse("2026-09-02T00:00:00Z"));
       expect(screen.getByRole("img", { name: "New" })).toBeInTheDocument();
     });
+
+    it("provides a compact Sort select with desktop keys and a direction toggle", async () => {
+      setup([
+        job("a", "applied", { company: "Beta" }),
+        job("b", "applied", { company: "Alpha" }),
+      ]);
+      const select = screen.getByRole("combobox", { name: "Sort by" }) as HTMLSelectElement;
+      expect(Array.from(select.options).map((o) => o.text)).toEqual([
+        "Title",
+        "Company",
+        "Location",
+        "Applied",
+        "Salary",
+        "Status",
+      ]);
+
+      await userEvent.selectOptions(select, "company");
+      const firstRowCompanies = () =>
+        screen
+          .getAllByRole("row")
+          .slice(1)
+          .map((r) => r.querySelector(".job-company-cell")?.textContent);
+
+      expect(firstRowCompanies()).toEqual(["Alpha", "Beta"]);
+
+      const dirToggle = screen.getByRole("button", { name: /Sort (ascending|descending)/i });
+      await userEvent.click(dirToggle);
+      expect(firstRowCompanies()).toEqual(["Beta", "Alpha"]);
+    });
   });
 });
 
@@ -472,21 +523,27 @@ describe("gantt-view", () => {
         { status: "shortlisted", start: T(1), end: T(10) },
         { status: "applied", start: T(10), end: T(20) },
       ]);
-      const { container } = render(<GanttView data={data} now={T(15)} />);
+      const { container } = render(<GanttView onOpen={vi.fn()} data={data} now={T(15)} />);
 
       expect(screen.getByText("Today")).toBeInTheDocument();
       expect(container.querySelector(".gantt-today-line")).not.toBeNull();
     });
 
+    it("anchors the Today label inside the right edge of the timeline", () => {
+      const data = makeData([{ status: "applied", start: T(1), end: T(20) }]);
+      render(<GanttView onOpen={vi.fn()} data={data} now={T(20)} />);
+      expect(screen.getByText("Today")).toHaveStyle({ left: "100%", translate: "-100%" });
+    });
+
     it("omits the Today marker when now is outside the visible range", () => {
       const data = makeData([{ status: "applied", start: T(10), end: T(20) }]);
 
-      const before = render(<GanttView data={data} now={T(1)} />);
+      const before = render(<GanttView onOpen={vi.fn()} data={data} now={T(1)} />);
       expect(screen.queryByText("Today")).not.toBeInTheDocument();
       expect(before.container.querySelector(".gantt-today-line")).toBeNull();
       before.unmount();
 
-      const after = render(<GanttView data={data} now={T(20) + 5 * DAY_MS} />);
+      const after = render(<GanttView onOpen={vi.fn()} data={data} now={T(20) + 5 * DAY_MS} />);
       expect(screen.queryByText("Today")).not.toBeInTheDocument();
       expect(after.container.querySelector(".gantt-today-line")).toBeNull();
     });
@@ -496,7 +553,7 @@ describe("gantt-view", () => {
         { status: "shortlisted", start: T(1), end: T(2) },
         { status: "applied", start: T(2), end: T(20) },
       ]);
-      render(<GanttView data={data} now={T(15)} />);
+      render(<GanttView onOpen={vi.fn()} data={data} now={T(15)} />);
 
       const bars = screen.getAllByRole("img");
       expect(bars).toHaveLength(2);
@@ -508,9 +565,68 @@ describe("gantt-view", () => {
 
     it("keeps the two-line job column with title over company", () => {
       const data = makeData([{ status: "applied", start: T(1), end: T(10) }]);
-      const { container } = render(<GanttView data={data} now={T(5)} />);
+      const { container } = render(<GanttView onOpen={vi.fn()} data={data} now={T(5)} />);
       expect(container.querySelector(".gantt-title")).toHaveTextContent("Staff Engineer");
       expect(container.querySelector(".gantt-company")).toHaveTextContent("Acme Corp");
+    });
+
+    it("does not set a fixed pixel width on the gantt container", () => {
+      const data = makeData([{ status: "applied", start: T(1), end: T(20) }]);
+      const { container } = render(<GanttView onOpen={vi.fn()} data={data} now={T(15)} />);
+      const grid = container.querySelector(".gantt-grid") as HTMLElement;
+      expect(grid).not.toBeNull();
+      expect(grid.style.getPropertyValue("--gantt-width")).toBe("");
+      expect(grid.style.width).toBe("");
+    });
+
+    it("defaults to 90d range and switches between 30d, 90d and All", async () => {
+      const end = Date.UTC(2026, 8, 100);
+      const data: GanttData = {
+        rows: [
+          {
+            job_id: "recent",
+            title: "Recent Role",
+            company: "Acme",
+            segments: [{ status: "applied", start: end - 10 * DAY_MS, end }],
+            lastActivity: end - 10 * DAY_MS,
+          },
+          {
+            job_id: "older",
+            title: "Older Role",
+            company: "Beta",
+            segments: [{ status: "shortlisted", start: end - 50 * DAY_MS, end: end - 40 * DAY_MS }],
+            lastActivity: end - 50 * DAY_MS,
+          },
+          {
+            job_id: "ancient",
+            title: "Ancient Role",
+            company: "Gamma",
+            segments: [{ status: "rejected", start: end - 140 * DAY_MS, end: end - 110 * DAY_MS }],
+            lastActivity: end - 140 * DAY_MS,
+          },
+        ],
+        min: end - 140 * DAY_MS,
+        max: end,
+      };
+      render(<GanttView onOpen={vi.fn()} data={data} now={end} />);
+
+      const chip30 = screen.getByRole("button", { name: "30d" });
+      const chip90 = screen.getByRole("button", { name: "90d" });
+      const chipAll = screen.getByRole("button", { name: "All" });
+
+      expect(chip90).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("Recent Role")).toBeInTheDocument();
+      expect(screen.getByText("Older Role")).toBeInTheDocument();
+      expect(screen.queryByText("Ancient Role")).not.toBeInTheDocument();
+
+      await userEvent.click(chip30);
+      expect(chip30).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("Recent Role")).toBeInTheDocument();
+      expect(screen.queryByText("Older Role")).not.toBeInTheDocument();
+
+      await userEvent.click(chipAll);
+      expect(chipAll).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByText("Ancient Role")).toBeInTheDocument();
     });
   });
 });
@@ -590,6 +706,33 @@ describe("kanban-view", () => {
       expect(view.container.querySelector("[data-drop-slot]")).toBeNull();
     });
   });
+
+  describe("KanbanView collapsible sections", () => {
+    it("opens only the first non-empty status section by default and toggles on click", async () => {
+      render(
+        <KanbanView
+          byStatus={byStatus([job("b", "applied"), job("c", "interview")])}
+          pending={new Set()}
+          onChange={vi.fn()}
+          onOpen={() => {}}
+        />
+      );
+
+      const shortlistedToggle = within(screen.getByRole("region", { name: /^Shortlisted, 0$/ })).getByRole("button", { name: /Shortlisted/ });
+      const appliedToggle = within(screen.getByRole("region", { name: /^Applied, 1$/ })).getByRole("button", { name: /Applied/ });
+      const interviewToggle = within(screen.getByRole("region", { name: /^Interview, 1$/ })).getByRole("button", { name: /Interview/ });
+
+      expect(shortlistedToggle).toHaveAttribute("aria-expanded", "false");
+      expect(appliedToggle).toHaveAttribute("aria-expanded", "true");
+      expect(interviewToggle).toHaveAttribute("aria-expanded", "false");
+
+      await userEvent.click(interviewToggle);
+      expect(interviewToggle).toHaveAttribute("aria-expanded", "true");
+
+      await userEvent.click(appliedToggle);
+      expect(appliedToggle).toHaveAttribute("aria-expanded", "false");
+    });
+  });
 });
 
 describe("archived-page", () => {
@@ -648,7 +791,7 @@ describe("archived-page", () => {
         job({ job_id: "active", title: "Platform Lead", company: "Example", status: "applied" }),
       ];
       vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => jobs })));
-      const user = userEvent.setup();
+      const user = setupUserEvent();
       renderArchived();
 
       await screen.findByText("2 archived jobs");
@@ -672,7 +815,7 @@ describe("archived-page", () => {
         job({ job_id: "active", title: "Other Engineer", country: "Canada", city: "Toronto", status: "shortlisted" }),
       ];
       vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => jobs })));
-      const user = userEvent.setup();
+      const user = setupUserEvent();
       renderArchived();
 
       await screen.findByText("2 archived jobs");

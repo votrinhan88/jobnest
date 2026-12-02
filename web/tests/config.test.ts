@@ -11,7 +11,7 @@ vi.mock("fs/promises", async () => {
   };
   return { ...mocked, default: mocked };
 });
-vi.mock("@/server/profile", () => ({
+vi.mock("@/server/profile-paths", () => ({
   scrapeConfigPath: (p: string) => `/tmp/${p}/scrape_config.json`,
 }));
 

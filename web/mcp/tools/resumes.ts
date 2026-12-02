@@ -1,3 +1,4 @@
+import { exportResume } from "@/server/resumes/export";
 import {
   importText,
   listResumes,
@@ -9,17 +10,9 @@ import { readMeta } from "@/server/resumes/meta-store";
 import { isValidTag } from "@/shared/lib/tag";
 import { McpToolError, resolveProfile, type McpToolDefinition } from "../context";
 
-function requireTagString(value: unknown, field: string): string {
-  if (typeof value !== "string") {
-    throw new McpToolError("invalid_tag", `${field} must be a string`);
-  }
-  return value;
-}
-
-function requireValidTag(value: unknown, field: string): string {
-  const tag = requireTagString(value, field);
+function requireValidTag(tag: string, field: string): string {
   if (!isValidTag(tag)) {
-    throw new McpToolError("invalid_tag", `Invalid ${field}: ${JSON.stringify(value)}`);
+    throw new McpToolError("invalid_tag", `Invalid ${field}: ${JSON.stringify(tag)}`);
   }
   return tag;
 }
@@ -63,7 +56,7 @@ export const readResumeTool: McpToolDefinition = {
   },
   async handler(args, ctx) {
     const profile = await resolveProfile(ctx, args.profile);
-    const tag = requireValidTag(args.tag, "tag");
+    const tag = requireValidTag(args.tag as string, "tag");
     const [meta, text] = await Promise.all([readMeta(profile, tag), readResumeText(profile, tag)]);
     if (!meta || text === null) {
       throw new McpToolError("not_found", `Resume "${tag}" was not found in profile "${profile}"`);
@@ -88,8 +81,8 @@ export const forkResumeTool: McpToolDefinition = {
   },
   async handler(args, ctx) {
     const profile = await resolveProfile(ctx, args.profile);
-    const parentTag = requireValidTag(args.parent_tag, "parent_tag");
-    const newTag = requireTagString(args.new_tag, "new_tag");
+    const parentTag = requireValidTag(args.parent_tag as string, "parent_tag");
+    const newTag = args.new_tag as string;
 
     const parentMeta = await readMeta(profile, parentTag);
     if (!parentMeta) {
@@ -109,10 +102,8 @@ export const forkResumeTool: McpToolDefinition = {
         );
       }
       resolvedText = parentText;
-    } else if (typeof args.text === "string") {
-      resolvedText = args.text;
     } else {
-      throw new McpToolError("invalid_argument", "text must be a string");
+      resolvedText = args.text as string;
     }
 
     const result = await importText(profile, newTag, resolvedText, parentTag);
@@ -136,7 +127,7 @@ export const forkResumeTool: McpToolDefinition = {
 
 export const saveResumeTextTool: McpToolDefinition = {
   name: "save_resume_text",
-  description: "Save updated text for an unlocked resume tag.",
+  description: "Save updated text to the working resume tag. Locked snapshots are read-only; the first changed save after a lock creates the next version.",
   inputSchema: {
     type: "object",
     properties: {
@@ -149,13 +140,10 @@ export const saveResumeTextTool: McpToolDefinition = {
   },
   async handler(args, ctx) {
     const profile = await resolveProfile(ctx, args.profile);
-    const tag = requireTagString(args.tag, "tag");
-    if (typeof args.text !== "string") {
-      throw new McpToolError("invalid_argument", "text must be a string");
-    }
+    const tag = args.tag as string;
 
     const before = isValidTag(tag) ? await readMeta(profile, tag) : null;
-    const result = await saveResumeText(profile, tag, args.text);
+    const result = await saveResumeText(profile, tag, args.text as string);
     if (!result.ok) {
       throw new McpToolError(result.reason, `Failed to save resume "${tag}": ${result.reason}`);
     }
@@ -185,7 +173,7 @@ export const lockResumeTool: McpToolDefinition = {
   },
   async handler(args, ctx) {
     const profile = await resolveProfile(ctx, args.profile);
-    const tag = requireTagString(args.tag, "tag");
+    const tag = args.tag as string;
     const result = await lockResume(profile, tag);
     if (!result.ok) {
       throw new McpToolError(result.reason, `Failed to lock resume "${tag}": ${result.reason}`);
@@ -198,10 +186,37 @@ export const lockResumeTool: McpToolDefinition = {
   },
 };
 
+export const exportResumeTool: McpToolDefinition = {
+  name: "export_resume",
+  description: "Export a resume version and its suggested filename.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      profile: { type: "string", description: "Target profile name." },
+      tag: { type: "string", description: "Resume tag." },
+      version: { type: "integer", minimum: 1, description: "Optional version number." },
+    },
+    required: ["tag"],
+    additionalProperties: false,
+  },
+  async handler(args, ctx) {
+    const profile = await resolveProfile(ctx, args.profile);
+    const tag = requireValidTag(args.tag as string, "tag");
+    const version = args.version as number | undefined;
+    if (version !== undefined && (!Number.isSafeInteger(version) || version < 1)) {
+      throw new McpToolError("invalid_version", `Invalid version: ${JSON.stringify(version)}`);
+    }
+    const result = await exportResume(profile, tag, version);
+    if (!result) throw new McpToolError("not_found", `Resume "${tag}" version was not found in profile "${profile}"`);
+    return { profile, ...result };
+  },
+};
+
 export const resumeTools: McpToolDefinition[] = [
   listResumesTool,
   readResumeTool,
   forkResumeTool,
   saveResumeTextTool,
   lockResumeTool,
+  exportResumeTool,
 ];

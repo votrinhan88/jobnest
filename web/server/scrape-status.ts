@@ -2,7 +2,7 @@ import "server-only";
 import fs from "fs/promises";
 import path from "node:path";
 import { atomicWriteFile, serializeFile } from "./file-ops";
-import { profileDir, scrapeStatusPath, scrapeHistoryPath } from "./profile";
+import { profileDir, scrapeStatusPath, scrapeHistoryPath } from "./profile-paths";
 import type { ScrapeStatus } from "@/shared/types/scrape-status";
 
 export type { ScrapeStatus, ScrapeStatusValue, SourceRunStatus } from "@/shared/types/scrape-status";
@@ -76,4 +76,12 @@ export async function appendScrapeHistory(profile: string, entry: ScrapeStatus):
     history.unshift(entry);
     await atomicWriteFile(file, JSON.stringify(history.slice(0, HISTORY_MAX), null, 2));
   });
+}
+
+export async function readScrapeStatusWithProgress(profile: string) {
+  const status = await readScrapeStatus(profile);
+  const progress = status.status === "cancelled"
+    ? { pairs_done: 0, pairs_total: 0 }
+    : await readScrapeProgress(profile);
+  return { ...status, ...progress };
 }

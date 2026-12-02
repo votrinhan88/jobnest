@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { buildForkGraph } from "@/features/resumes/lib/graph";
 import { applyMergeTemplate, buildMergeTemplate, hasUnresolvedMarker, mergeThreeWay, renderMergePreview } from "@/shared/lib/resumes/merge";
 import { PAGE_BREAK, PAGE_CONTENT_PX, contactKind, paginateUnits, parseInline, parseResume, resumeSegments, splitRow, type ResumeUnit } from "@/shared/lib/resumes/preview";
-import { allCss, rule } from "@/tests/css";
-import { buildConvertMessages, cleanReply, runConversion } from "@/server/resume-convert";
+import { allCss, rule, webSource } from "@/tests/css";
 
 describe("resume-graph", () => {
   const r = (tag: string, parent?: string, importedAt = "2026-11-01T00:00:00Z") => ({ tag, parent, importedAt });
@@ -34,16 +33,21 @@ describe("resume-graph", () => {
       expect(graph.lanes).toBe(1);
     });
 
-    it("opens a new lane for a second fork of the same parent", () => {
+    it("keeps the root and its newest fork in lane zero with two forks to the right", () => {
       const graph = buildForkGraph([
         r("base"),
         r("x", "base", "2026-11-02T00:00:00Z"),
         r("y", "base", "2026-11-03T00:00:00Z"),
+        r("z", "base", "2026-11-04T00:00:00Z"),
       ]);
-      expect(at(graph, "y").lane).toBe(at(graph, "base").lane);
-      expect(at(graph, "x").lane).not.toBe(at(graph, "base").lane);
-      expect(graph.edges).toHaveLength(2);
-      expect(graph.lanes).toBe(2);
+      expect(graph.nodes.map(({ tag, row, lane }) => [tag, row, lane])).toEqual([
+        ["z", 0, 0],
+        ["y", 1, 1],
+        ["x", 2, 2],
+        ["base", 3, 0],
+      ]);
+      expect(graph.edges).toHaveLength(3);
+      expect(graph.lanes).toBe(3);
     });
 
     it("reuses a lane once a branch has merged back", () => {
@@ -63,7 +67,7 @@ describe("resume-graph", () => {
         r("c", "b", "2026-11-03T00:00:00Z"),
       ]);
       expect(graph.nodes.map((n) => n.tag)).toEqual(["c", "b", "a"]);
-      expect(new Set(graph.nodes.map((n) => n.lane)).size).toBe(1);
+      expect(graph.nodes.map((n) => n.lane)).toEqual([0, 0, 0]);
       expect(graph.edges).toHaveLength(2);
     });
 
@@ -84,14 +88,47 @@ describe("resume-graph", () => {
       expect(graph.nodes.map((n) => n.row).sort()).toEqual([0, 1]);
     });
 
-    it("draws every edge downward, from a fork to its parent", () => {
+    it("keeps the root in lane zero when a fork has its own fork", () => {
       const graph = buildForkGraph([
         r("a", undefined, "2026-11-01T00:00:00Z"),
         r("b", "a", "2026-11-02T00:00:00Z"),
         r("c", "a", "2026-11-03T00:00:00Z"),
         r("d", "b", "2026-11-04T00:00:00Z"),
       ]);
+      expect(graph.nodes.map(({ tag, lane }) => [tag, lane])).toEqual([
+        ["d", 0],
+        ["c", 1],
+        ["b", 0],
+        ["a", 0],
+      ]);
+      expect(graph.edges.find(({ from }) => from === "c")).toEqual({
+        from: "c", to: "a", fromRow: 1, fromLane: 1, toRow: 3, toLane: 0,
+      });
       for (const edge of graph.edges) expect(edge.toRow).toBeGreaterThan(edge.fromRow);
+    });
+
+    it("orders sibling branches by their latest descendant update", () => {
+      const graph = buildForkGraph([
+        r("base"),
+        r("research", "base", "2026-11-04"),
+        r("ml", "base", "2026-11-06"),
+        r("applied", "base", "2026-11-08"),
+        r("healthcare", "base", "2026-11-16"),
+        r("research-fork", "research", "2026-12-02"),
+        r("ml-fork", "ml", "2026-11-29"),
+        r("applied-fork", "applied", "2026-11-22"),
+      ]);
+      expect(graph.nodes.map(({ tag, lane }) => [tag, lane])).toEqual([
+        ["research-fork", 0],
+        ["ml-fork", 1],
+        ["applied-fork", 2],
+        ["healthcare", 3],
+        ["applied", 2],
+        ["ml", 1],
+        ["research", 0],
+        ["base", 0],
+      ]);
+      expect(graph.lanes).toBe(4);
     });
 
     it("keeps each tree in one block of rows, the tree with the newest resume first", () => {
@@ -785,10 +822,11 @@ describe("resume-preview", () => {
 describe("resume-print-parity", () => {
   const css = allCss;
   
-  const printBlock = css.slice(css.indexOf("@media print"));
-  const sheet = rule(css, ".resume-sheet");
+  const documentCss = webSource("shared/ui/document-workspace.css");
+  const printBlock = documentCss.slice(documentCss.indexOf("@media print"));
+  const sheet = { ...rule(css, ".document-sheet-type"), ...rule(css, ".resume-sheet") };
   const pageBox = rule(css, ".resume-page");
-  const printSheet = rule(printBlock.replace(/\n {2}/g, "\n"), ".resume-sheet");
+  const printSheet = rule(printBlock.replace(/\n {2}/g, "\n"), ".document-sheet");
   const page = /@page\s*\{[^}]*margin:\s*([^;]+);/.exec(printBlock)?.[1];
   
   // Anything that changes how text lays out must be the same in the preview and in the print.
@@ -816,7 +854,7 @@ describe("resume-print-parity", () => {
     });
   
     it("sets the right part of a section heading in plain text", () => {
-      const end = rule(css, ".resume-sheet h2 .resume-row-end");
+      const end = rule(css, ".resume-sheet h2 .document-line-end");
       expect(end["font-size"]).toBe("9.96pt");
       expect(end["font-weight"]).toBe("400");
       expect(end["text-transform"]).toBe("none");
@@ -848,11 +886,11 @@ describe("resume-print-parity", () => {
     });
   
     it("hides every element that does not hold the sheet", () => {
-      expect(printBlock).toMatch(/body \*:not\(:has\(\.resume-sheet\)\)[^{]*\{\s*display:\s*none;/);
+      expect(printBlock).toMatch(/body \*:not\(:has\(\.document-sheet\)\)[^{]*\{\s*display:\s*none;/);
     });
   
     it("draws the list bullet with the bullet glyph", () => {
-      expect(rule(css, ".resume-sheet li::before").content).toBe('"' + String.fromCharCode(92) + '2022"');
+      expect(rule(css, ".document-sheet-type li::before").content).toBe('"' + String.fromCharCode(92) + '2022"');
     });
   
     it("insets each page by the scrollbar width", () => {
@@ -860,57 +898,6 @@ describe("resume-print-parity", () => {
       const pages = rule(css, ".resume-pages");
       expect(pages.padding).toBe(scrollbar);
       expect(pages.gap).toBe(scrollbar);
-    });
-  });
-});
-
-describe("resume-convert", () => {
-  const raw = "Jane Doe\nExperience\nWrote code\nBuilt tests";
-
-  function reply(text: string, status = 200) {
-    return vi.fn(async () => Response.json({ content: [{ type: "text", text }] }, { status }));
-  }
-
-  describe("buildConvertMessages", () => {
-    it("sends the resume text as the user message and names the Markdown set in the system prompt", () => {
-      const { system, user } = buildConvertMessages(raw);
-      expect(user).toBe(raw);
-      expect(system).toContain("# ");
-      expect(system).toContain("::");
-    });
-
-    it("cuts a very long text", () => {
-      expect(buildConvertMessages("x".repeat(100000)).user.length).toBeLessThan(100000);
-    });
-  });
-
-  describe("cleanReply", () => {
-    it("removes a code fence around the reply", () => {
-      expect(cleanReply("```markdown\n# Jane\n```")).toBe("# Jane");
-      expect(cleanReply("```\n# Jane\n- a\n```\n")).toBe("# Jane\n- a");
-    });
-
-    it("keeps a reply with no fence", () => {
-      expect(cleanReply("  # Jane\n")).toBe("# Jane");
-    });
-  });
-
-  describe("runConversion", () => {
-    const base = { text: raw, apiKey: "sk-test", model: "claude-haiku-5-5" };
-
-    it("returns the converted text", async () => {
-      const result = await runConversion({ ...base, fetchImpl: reply("# Jane Doe\n\n## Experience") });
-      expect(result).toEqual({ ok: true, text: "# Jane Doe\n\n## Experience" });
-    });
-
-    it("fails on an empty reply", async () => {
-      const result = await runConversion({ ...base, fetchImpl: reply("  ") });
-      expect(result.ok).toBe(false);
-    });
-
-    it("passes a model failure on", async () => {
-      const fetchImpl = vi.fn(async () => Response.json({ error: { message: "Overloaded" } }, { status: 529 }));
-      expect(await runConversion({ ...base, fetchImpl })).toEqual({ ok: false, error: "Overloaded" });
     });
   });
 });

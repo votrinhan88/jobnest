@@ -7,8 +7,6 @@ from pathlib import Path
 from threading import Lock
 from typing import cast
 
-from jobspy import scrape_jobs
-from jobspy.model import Country
 import pandas as pd
 
 from jobnest.storage.atomic_write import atomic_text, write_json as _write_json
@@ -49,6 +47,12 @@ _gate_log = logging.getLogger(LINKEDIN_GATE_LOG)
 if not _gate_log.handlers:
     _gate_log.addHandler(logging.StreamHandler())
     _gate_log.setLevel(logging.INFO)
+
+
+def scrape_jobs(**kwargs) -> pd.DataFrame:
+    from jobspy import scrape_jobs as run_search
+
+    return run_search(**kwargs)
 
 
 class JobScraper(IdentityMixin, UpsertMixin, LifecycleMixin):
@@ -457,6 +461,8 @@ class JobScraper(IdentityMixin, UpsertMixin, LifecycleMixin):
 
     @staticmethod
     def _country_of(location: str) -> str | None:
+        from jobspy.model import Country
+
         # Indeed searches the USA unless it gets a country, so a search for "Vietnam" returned Puerto Rico.
         last = location.split(",")[-1].strip()
         try:

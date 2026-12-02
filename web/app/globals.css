@@ -10,7 +10,9 @@
 @import "./styles/toggle-pill.css";
 @import "./styles/tooltip.css";
 @import "./styles/jobs.css";
+@import "../shared/ui/document-workspace.css";
 @import "./styles/resume.css";
+@import "./styles/cover-letter.css";
 @import "./styles/statistics.css";
 @import "./styles/drawer.css";
 @import "./styles/scrape.css";

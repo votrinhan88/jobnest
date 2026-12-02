@@ -815,7 +815,7 @@ class TestSourceIsolation:
 
 class TestSourceRunReport:
     @pytest.mark.parametrize("warning_shape", [list, dict])
-    def test_reports_count_blocked_job_pages(self, scraper, mocker, tmp_path, warning_shape):
+    def test_reports_count_blocked_job_pages(self, scraper, mocker, warning_shape):
         def fake_scrape(**kwargs):
             frame = make_df()
             if kwargs["site_name"] == ["indeed"]:
@@ -832,11 +832,13 @@ class TestSourceRunReport:
                 }
             return frame
 
-        self._run(scraper, mocker, tmp_path / "jobs.csv", fake_scrape)
+        mocker.patch("jobnest.scrape.job_scraper.scrape_jobs", side_effect=fake_scrape)
+        recorder = SourceRunRecorder()
+        scraper._scrape_pair("AI Engineer", "Australia", ["linkedin", "indeed"], 5, recorder=recorder)
 
-        report = json.loads((tmp_path / "scrape_run.json").read_text())
-        health = json.loads((tmp_path / "source_health.json").read_text())
-        assert {run["site"]: run.get("blocked") for run in report["sources"]} == {
+        sources = recorder.snapshot()
+        health = update_source_health({}, sources, datetime.now(timezone.utc))
+        assert {run["site"]: run.get("blocked") for run in sources} == {
             "linkedin": 0, "indeed": 5,
         }
         assert health["indeed"]["blocked"] == 5
@@ -861,7 +863,9 @@ class TestSourceRunReport:
         def fake_scrape(**kwargs):
             if kwargs["site_name"] == ["linkedin"]:
                 raise RuntimeError("blocked")
-            return make_df()
+            frame = make_df()
+            frame.attrs["warnings"] = ["HTTP 429"]
+            return frame
 
         self._run(scraper, mocker, tmp_path / "jobs.csv", fake_scrape)
 
@@ -871,13 +875,20 @@ class TestSourceRunReport:
         assert runs["linkedin"]["error"] == "blocked"
         assert runs["indeed"]["succeeded"] == 1
         assert runs["indeed"]["jobs"] == 1
+        assert runs["indeed"]["blocked"] == 1
+        health = json.loads((tmp_path / "source_health.json").read_text())
+        assert health["indeed"]["blocked"] == 1
         assert report["new_jobs"] == 1
         assert report["total_jobs"] == 1
 
     def test_report_counts_new_jobs_against_the_existing_csv(self, scraper, mocker, tmp_path):
         existing = make_df()
         new_rows = pd.concat(
-            [make_df(), make_df(title=["ML Engineer"], job_url=["https://example.com/job/2"])],
+            [
+                make_df(),
+                make_df(title=["ML Engineer"], job_url=["https://example.com/job/2"]),
+                make_df(title=["ML Engineer"], job_url=["https://example.com/job/3"]),
+            ],
             ignore_index=True,
         )
 
@@ -891,7 +902,7 @@ class TestSourceRunReport:
         assert report["new_jobs"] == 1
         assert report["total_jobs"] == 2
 
-    def test_report_counts_only_canonical_rows(self, scraper, mocker, tmp_path):
+    def test_marks_and_counts_only_canonical_rows(self, scraper):
         rows = pd.concat([
             make_df(site=["linkedin"], id=["li-1"]),
             make_df(
@@ -901,11 +912,9 @@ class TestSourceRunReport:
             ),
         ], ignore_index=True)
 
-        self._run(scraper, mocker, tmp_path / "jobs.csv", lambda **kwargs: rows)
-
-        report = json.loads((tmp_path / "scrape_run.json").read_text())
-        assert report["new_jobs"] == 1
-        assert report["total_jobs"] == 1
+        marked = scraper._mark_role_duplicates(scraper._add_metadata(rows))
+        assert marked["duplicate_of"].tolist() == ["", marked.at[0, "job_id"]]
+        assert scraper._count_canonical_rows_in_frame(marked) == 1
 
     def test_report_counts_changed_rows(self, scraper, mocker, tmp_path):
         existing = make_df()
@@ -1498,28 +1507,20 @@ class TestLifecycle:
         assert result["first_seen_at"].iloc[0] == ""
         assert result["last_seen_at"].iloc[0] == ""
 
-    def test_a_scrape_closes_a_gone_job(self, scraper, mocker, tmp_path):
-        save_path = tmp_path / "jobs.csv"
-        self._existing().to_csv(save_path, index=False)
-        mocker.patch("jobnest.scrape.job_scraper.scrape_jobs", return_value=make_df2())
-        mocker.patch.object(scraper, "get_location_map", return_value={
-            "Sydney, Australia": "Sydney, Australia",
-        })
-        mocker.patch.object(scraper, "fill_regions", side_effect=lambda df: df)
-        probe = mocker.patch("jobnest.jobs.lifecycle.probe_job_url", return_value=404)
+    def test_a_prepared_closure_is_applied_to_the_final_rows(self, scraper):
+        old = self._existing().assign(job_id="old-job")
+        recent = make_df2().assign(job_id="new-job", last_seen_at=_iso_for(self.NOW))
+        rows = pd.concat([old, recent], ignore_index=True).fillna("")
+        probe = []
 
-        result = scraper(
-            save_path=str(save_path),
-            job="AI Engineer",
-            location="Australia",
-            site_name=["linkedin"],
-            results_wanted=5,
+        prepared = scraper._close_gone_jobs(
+            rows, now=self.NOW, probe=lambda url: probe.append(url) or 404
         )
+        scraper._apply_prepared_fields(rows, prepared)
 
-        probe.assert_called_once_with("https://example.com/job/1")
-        old_row = result[result["job_url"] == "https://example.com/job/1"].iloc[0]
-        assert old_row["closed_reason"] == "url_404"
-        assert old_row["closed_at"] != ""
+        assert probe == ["https://example.com/job/1"]
+        assert rows["closed_reason"].tolist() == ["url_404", ""]
+        assert rows["closed_at"].tolist() == [_iso_for(self.NOW), ""]
 
     def test_probes_an_old_open_row_and_closes_it(self, scraper):
         calls = []

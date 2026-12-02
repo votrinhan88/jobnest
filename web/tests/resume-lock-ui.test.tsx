@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { userEvent } from "@/tests/user-event";
+import { linkDocumentJob } from "@/tests/document-ui";
 import ResumePage from "@/app/resume/page";
 import { ToastProvider } from "@/shared/ui/toast";
 import { ResumeDetailHead } from "@/features/resumes/ui/resume-detail-head";
@@ -89,6 +90,17 @@ describe("resume-lock-page", () => {
     expect(calls("GET /api/resumes/backend/jobs")).toHaveLength(1);
   });
 
+
+  it("links a job to the current resume from the editor menu", async () => {
+    routes["GET /api/resumes"] = () => json(200, { resumes: [meta("backend")] });
+    routes["GET /api/jobs"] = () => json(200, [{ job_id: "job", title: "Engineer", company: "Acme" }]);
+    routes["PUT /api/jobs/job/submitted"] = () => json(200, { submitted: { tag: "backend-v1" } });
+    render(<ResumePage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    await linkDocumentJob("job");
+    await waitFor(() => expect(calls("PUT /api/jobs/job/submitted")).toHaveLength(1));
+    expect(JSON.parse(calls("PUT /api/jobs/job/submitted")[0][1].body)).toEqual({ tag: "backend" });
+  });
 
   describe("Lock button", () => {
     it("reads Unlock and is enabled when the text matches the newest snapshot", async () => {
@@ -190,7 +202,6 @@ describe("resume-lock-page", () => {
 
   describe("Version shown while editing", () => {
     beforeEach(() => {
-      routes["GET /api/resume-convert"] = () => json(200, { available: false });
     });
 
     it("shows the next version after the dialog when the text is locked", async () => {

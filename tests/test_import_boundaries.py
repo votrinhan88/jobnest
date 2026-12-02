@@ -1,4 +1,7 @@
 import ast
+import builtins
+import runpy
+from functools import cache
 from pathlib import Path
 
 import pytest
@@ -13,7 +16,8 @@ ALLOWED = {
 }
 
 
-def imported_modules(path: Path) -> set[str]:
+@cache
+def imported_modules(path: Path) -> frozenset[str]:
     modules = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
@@ -23,7 +27,7 @@ def imported_modules(path: Path) -> set[str]:
                 modules.update(f"jobnest.{alias.name}" for alias in node.names)
             else:
                 modules.add(node.module)
-    return {name for name in modules if name.split(".")[0] == "jobnest"}
+    return frozenset(name for name in modules if name.split(".")[0] == "jobnest")
 
 
 def permitted(module: str, allowed: set[str]) -> bool:
@@ -42,3 +46,19 @@ def test_a_layer_only_imports_the_layers_below_it(layer, path):
 def test_nothing_in_the_package_imports_the_cli():
     offenders = [str(p.relative_to(SRC)) for p in SRC.rglob("*.py") if "jobnest.cli" in imported_modules(p)]
     assert offenders == []
+
+@pytest.mark.parametrize(("paths", "dependency"), [
+    (["scrape/job_scraper.py", "scrape/linkedin_gate.py", "scrape/descriptions.py",
+      "jobs/facets.py"], "jobspy"),
+    (["scrape/geocoder.py"], "geopy"),
+])
+def test_import_defers_scraping_dependencies(monkeypatch, paths, dependency):
+    original_import = builtins.__import__
+
+    def guarded_import(name, *args, **kwargs):
+        assert name.split(".")[0] != dependency, f"Imported {name} during module initialization"
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", guarded_import)
+    for path in paths:
+        runpy.run_path(str(SRC / path))

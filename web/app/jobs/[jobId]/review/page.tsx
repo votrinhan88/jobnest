@@ -31,12 +31,31 @@ async function getJson<T>(url: string): Promise<{ ok: boolean; status: number; b
   }
 }
 
+function CoverLetterChip({ jobId }: { jobId: string }) {
+  const [attached, setAttached] = useState<{ tag: string; version: number } | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    getJson<{ submitted: { tag: string; version: number } | null }>(`/api/jobs/${encodeURIComponent(jobId)}/cover-letter`).then(
+      ({ body }) => {
+        if (!cancelled) setAttached(body?.submitted ?? null);
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [jobId]);
+  if (!attached) return null;
+  return (
+    <a href={`/cover-letters/${encodeURIComponent(attached.tag)}`} className="letter-badge">
+      {`Cover letter ${attached.tag} v${attached.version}`}
+    </a>
+  );
+}
+
 export default function ReviewPage({ params }: { params: Promise<{ jobId: string }> }) {
   const [jobId, setJobId] = useState<string | null>(null);
   const [state, setState] = useState<PageState>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  const [editedTags, setEditedTags] = useState<string[]>([]);
-  const [revision, setRevision] = useState(0);
   const [reloadCount, setReloadCount] = useState(0);
 
   // Unwrapping with use() suspends forever under the test renderer, so the promise is awaited in an effect.
@@ -93,11 +112,6 @@ export default function ReviewPage({ params }: { params: Promise<{ jobId: string
       cancelled = true;
     };
   }, [jobId, reloadCount]);
-
-  function markEdited(tag: string) {
-    setEditedTags((list) => (list.includes(tag) ? list : [...list, tag]));
-    setRevision((n) => n + 1);
-  }
 
   function retry() {
     setState(null);
@@ -177,23 +191,19 @@ export default function ReviewPage({ params }: { params: Promise<{ jobId: string
         <a href="/jobs" className="btn btn-sm btn-secondary">Back to jobs</a>
         <div className="review-title-block">
           <h1 className="review-title">
-            {job.title} <span className="review-company">{job.company}</span>
+            {(() => {
+              const jobHref = safeHttpUrl(job.job_url);
+              return jobHref ? (
+                <a href={jobHref} target="_blank" rel="noopener noreferrer" className="review-title-link">
+                  {job.title}
+                  <span className="sr-only"> (opens in a new tab)</span>
+                </a>
+              ) : job.title;
+            })()}{" "}
+            <span className="review-company">{job.company}</span>
           </h1>
-          {(() => {
-            const jobHref = safeHttpUrl(job.job_url);
-            return jobHref ? (
-              <a
-                href={jobHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="review-posting-link"
-              >
-                View posting
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            ) : null;
-          })()}
         </div>
+        <CoverLetterChip jobId={jobId} />
         {chosen && (
           <div className="review-resume-control">
             <label htmlFor="review-resume-select" className="review-resume-label">
@@ -229,14 +239,13 @@ export default function ReviewPage({ params }: { params: Promise<{ jobId: string
                 <div className="review-job-desc">{job.description}</div>
               </Disclosure>
             )}
-            <FitReport jobId={jobId} tag={chosen.tag} onApplied={() => markEdited(chosen.tag)} />
+            <FitReport jobId={jobId} tag={chosen.tag} />
           </section>
           <section className="review-viewer-col">
             <ResumeViewer
               tag={chosen.tag}
               ext={chosen.ext}
-              edited={chosen.edited || editedTags.includes(chosen.tag)}
-              revision={revision}
+              edited={chosen.edited}
             />
           </section>
         </div>

@@ -3,7 +3,7 @@ import { spawn } from "child_process";
 import fs from "fs/promises";
 import path from "path";
 import { atomicWriteFile, serializeFile } from "@/server/file-ops";
-import { backfillLogPath, backfillStatePath, jobsCsvPath } from "@/server/profile";
+import { backfillLogPath, backfillStatePath, jobsCsvPath } from "@/server/profile-paths";
 import { readConfig } from "@/server/config";
 import { addNotification } from "@/server/notifications";
 import { isScrapeRunning, onScrapeFinished, scrapeCommand } from "@/server/scrape-process";

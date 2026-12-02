@@ -1,5 +1,6 @@
 import "server-only";
+import { normalizeMarkdown } from "@/shared/lib/normalize-markdown";
 
 export function normalizeText(text: string): string {
-  return text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").trim();
+  return normalizeMarkdown(text).trim();
 }

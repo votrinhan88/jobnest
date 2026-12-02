@@ -16,14 +16,15 @@ Files appear when their owning operation first writes them. The data folder is `
 | `scrape.log` | Latest subprocess output, reset per run |
 | `backfill_state.json`, `backfill.log` | Description backfill |
 | `notifications.json`, `dismissed_boards.json`, `settings.json` | Notices, hidden board suggestions, settings (`autosave`, default `true`) |
-| `resume-library/`, `analysis/`, `submitted.json` | Resumes and snapshots, fit analyses, resumes attached to jobs |
+| `resume-library/`, `submitted.json` | Resumes and snapshots, resumes attached to jobs |
+| `cover-letters/`, `submitted_cover_letters.json` | Cover letters and versions, letters attached to jobs |
 
 `.geocache.json` (by raw location and country hint) and `.regioncache.json` (by standardized location) are shared across profiles in the data folder; failed lookups stay uncached.
 
 ## Identity
 
 - `job_id`: slugified company and title plus 8 hex digits of an MD5 of `job_url` (fallback: title, company, location and posted date joined with pipes).
-- `role_key`: 16-char MD5 of normalized company and title. It excludes location, so two cities stay two jobs.
+- `role_key`: 16-char MD5 of normalized company and title. Repost matching also requires the same location.
 - `duplicate_of`: `job_id` of the canonical row when a row is a repost of the same role and location.
 
 A new row matches an existing row in this order:

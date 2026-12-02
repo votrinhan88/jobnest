@@ -2,24 +2,20 @@ import * as __m0 from "@/app/api/resumes/route";
 import * as __m1 from "@/app/api/resumes/[tag]/route";
 import * as __m2 from "@/app/api/resumes/[tag]/file/route";
 import * as __m3 from "@/app/api/resumes/[tag]/route";
-import * as __m4 from "@/app/api/resumes/[tag]/apply/route";
 import * as __m5 from "@/app/api/resumes/[tag]/file/route";
 import * as __m6 from "@/app/api/resumes/[tag]/jobs/route";
 import * as __m7 from "@/app/api/resumes/[tag]/route";
 import * as __m8 from "@/app/api/resumes/[tag]/lock/route";
 import * as __m9 from "@/app/api/resumes/[tag]/update/route";
 import * as __m10 from "@/app/api/resumes/[tag]/propagate/route";
-import * as __m11 from "@/app/api/resumes/[tag]/apply/route";
 import * as __m12 from "@/app/api/resumes/trash/route";
 import * as __m13 from "@/app/api/resumes/trash/[id]/restore/route";
 import * as __m14 from "@/app/api/resumes/route";
-import * as __m15 from "@/app/api/resume-convert/route";
 import fs from "fs/promises";
 import path from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 import { deleteResume, importText, listResumes, lockResume, readResumeText, saveResumeText } from "@/server/resumes/library";
-import { readAnalysis, writeAnalysis } from "@/server/analysis-store";
 import { readSubmitted, writeSubmitted } from "@/server/submitted";
 import { makeDataDir, params, removeDataDir, seedProfile, setCookies, tinyPdf } from "@/tests/helpers";
 
@@ -57,9 +53,7 @@ describe("api-resumes", () => {
     }) as NextRequest;
 
 
-  const stamps = { resume_version: 1, resume_hash: "h", job_hash: "j" };
 
-  const analysis = { score: 1, summary: "s", strengths: [], requirements: [], gaps: [], rewrites: [] };
 
 
   beforeEach(async () => {
@@ -198,20 +192,14 @@ describe("api-resumes", () => {
 
 
   describe("PATCH /api/resumes/[tag]", () => {
-    it("renames the resume and carries its analyses and submitted records along", async () => {
+    it("renames the resume and carries its submitted records along", async () => {
       await importText("alice", "old", "text");
-      await writeAnalysis("alice", "job-1", "old", { model: "m", created_at: "t", tag: "old", ...stamps, analysis });
       await lockResume("alice", "old");
-      await writeAnalysis("alice", "job-2", "old-v1", { model: "m", created_at: "t", tag: "old-v1", ...stamps, analysis });
       await writeSubmitted("alice", "job-1", { tag: "old", version: 1, textHash: "h" });
       const res = await item.PATCH(json("PATCH", { tag: "new" }), ctx("old"));
       expect(res.status).toBe(200);
       expect(await res.json()).toEqual({ tag: "new" });
       expect((await listResumes("alice")).map((r) => r.tag).sort()).toEqual(["new", "new-v1"]);
-      expect((await readAnalysis("alice", "job-1", "new"))?.tag).toBe("new");
-      expect((await readAnalysis("alice", "job-2", "new-v1"))?.tag).toBe("new-v1");
-      expect(await readAnalysis("alice", "job-2", "old-v1")).toBeNull();
-      expect(await readAnalysis("alice", "job-1", "old")).toBeNull();
       expect((await readSubmitted("alice", "job-1"))?.tag).toBe("new");
     });
 
@@ -227,13 +215,11 @@ describe("api-resumes", () => {
 
 
   describe("DELETE /api/resumes/[tag]", () => {
-    it("deletes the resume and its analyses", async () => {
+    it("deletes the resume", async () => {
       await importText("alice", "gone", "x");
-      await writeAnalysis("alice", "job-1", "gone", { model: "m", created_at: "t", tag: "gone", ...stamps, analysis });
       const res = await item.DELETE(new Request("http://localhost/test") as NextRequest, ctx("gone"));
       expect(res.status).toBe(200);
       expect(await listResumes("alice")).toEqual([]);
-      expect(await readAnalysis("alice", "job-1", "gone")).toBeNull();
     });
 
     it("returns 404 for an unknown tag", async () => {
@@ -261,7 +247,6 @@ describe("api-resumes", () => {
 describe("api-resumes-edit", () => {
   const item = __m3;
 
-  const apply = __m4;
 
   const file = __m5;
 
@@ -305,33 +290,6 @@ describe("api-resumes-edit", () => {
       expect((await item.PUT(json("PUT", { text: "x" }), ctx("ghost"))).status).toBe(404);
       expect((await item.PUT(json("PUT", { text: " " }), ctx("a"))).status).toBe(400);
       expect((await item.PUT(json("PUT", {}), ctx("a"))).status).toBe(400);
-    });
-  });
-
-
-  describe("POST /api/resumes/[tag]/apply", () => {
-    it("replaces the original line with the suggestion", async () => {
-      await importText("alice", "a", "Line one\nDeveloped ML systems.");
-      const res = await apply.POST(
-        json("POST", { original: "Developed ML systems.", suggested: "Built ML systems." }),
-        ctx("a")
-      );
-      expect(res.status).toBe(200);
-      expect(await readResumeText("alice", "a")).toBe("Line one\nBuilt ML systems.");
-      expect((await listResumes("alice"))[0].version).toBe(1);
-    });
-
-    it("returns 409 and leaves the text when the line is missing or repeated", async () => {
-      await importText("alice", "a", "Z\nZ");
-      expect((await apply.POST(json("POST", { original: "Q", suggested: "Y" }), ctx("a"))).status).toBe(409);
-      expect((await apply.POST(json("POST", { original: "Z", suggested: "Y" }), ctx("a"))).status).toBe(409);
-      expect(await readResumeText("alice", "a")).toBe("Z\nZ");
-    });
-
-    it("returns 404 for an unknown tag and 400 for a bad body", async () => {
-      await importText("alice", "a", "Z");
-      expect((await apply.POST(json("POST", { original: "Z", suggested: "Y" }), ctx("ghost"))).status).toBe(404);
-      expect((await apply.POST(json("POST", { original: "Z" }), ctx("a"))).status).toBe(400);
     });
   });
 
@@ -470,7 +428,6 @@ describe("api-resumes-lock", () => {
 
   const propagate = __m10;
 
-  const apply = __m11;
 
   const trash = __m12;
 
@@ -526,12 +483,10 @@ describe("api-resumes-lock", () => {
 
 
   describe("locked tags", () => {
-    it("answer 409 to a save, an apply and a rename", async () => {
+    it("returns 409 for save and rename", async () => {
       await importText("alice", "a", "one");
       await lockResume("alice", "a");
       expect((await item.PUT(req("PUT", undefined, { text: "two" }), ctx("a-v1"))).status).toBe(409);
-      const applied = await apply.POST(req("POST", undefined, { original: "one", suggested: "two" }), ctx("a-v1"));
-      expect(applied.status).toBe(409);
       expect((await item.PATCH(req("PATCH", undefined, { tag: "z" }), ctx("a-v1"))).status).toBe(409);
       expect(await readResumeText("alice", "a-v1")).toBe("one");
     });
@@ -924,91 +879,6 @@ describe("api-resumes-parent", () => {
     it("saves a resume with an unknown parent as a root", async () => {
       expect((await upload({ tag: "fork", text: "Jane 2", parent: "ghost" })).status).toBe(200);
       expect((await listResumes("alice")).find((r) => r.tag === "fork")?.parent).toBeUndefined();
-    });
-  });
-});
-
-describe("api-resume-convert", () => {
-  const route = __m15;
-
-
-  const fetchMock = vi.fn();
-
-  let dataDir: string;
-
-
-  const post = (body: unknown) =>
-    route.POST(
-      new Request("http://localhost/test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      }) as NextRequest
-    );
-
-
-  beforeEach(async () => {
-    vi.clearAllMocks();
-    vi.unstubAllEnvs();
-    vi.stubEnv("ANTHROPIC_API_KEY", "sk-test-secret-999");
-    vi.stubEnv("ANTHROPIC_MODEL", "");
-    vi.stubEnv("LLM_BASE_URL", "");
-    vi.stubGlobal("fetch", fetchMock);
-    fetchMock.mockResolvedValue(Response.json({ content: [{ type: "text", text: "# Jane\n\n## Skills" }] }));
-    dataDir = await makeDataDir();
-    await seedProfile(dataDir, "alice", {});
-    setCookies({ active_profile: "alice" });
-  });
-
-
-  afterEach(async () => {
-    vi.unstubAllGlobals();
-    vi.unstubAllEnvs();
-    await removeDataDir(dataDir);
-  });
-
-
-  describe("GET /api/resume-convert", () => {
-    it("reports whether a model is set up", async () => {
-      expect((await (await route.GET()).json()).available).toBe(true);
-      vi.stubEnv("ANTHROPIC_API_KEY", "");
-      expect((await (await route.GET()).json()).available).toBe(false);
-    });
-  });
-
-
-  describe("POST /api/resume-convert", () => {
-    it("returns the converted text", async () => {
-      const res = await post({ text: "Jane\nSkills" });
-      expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ text: "# Jane\n\n## Skills" });
-      expect(fetchMock).toHaveBeenCalledTimes(1);
-    });
-
-    it("rejects a missing or empty text without calling the model", async () => {
-      expect((await post({})).status).toBe(400);
-      expect((await post({ text: "  " })).status).toBe(400);
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it("answers 503 when no model is set up", async () => {
-      vi.stubEnv("ANTHROPIC_API_KEY", "");
-      expect((await post({ text: "x" })).status).toBe(503);
-      expect(fetchMock).not.toHaveBeenCalled();
-    });
-
-    it("answers 502 with the model error and never shows the key", async () => {
-      fetchMock.mockResolvedValue(Response.json({ error: { message: "bad key sk-test-secret-999" } }, { status: 401 }));
-      const res = await post({ text: "x" });
-      expect(res.status).toBe(502);
-      expect(JSON.stringify(await res.json())).not.toContain("sk-test-secret-999");
-    });
-
-    it("answers 400 without an active profile", async () => {
-      setCookies({});
-      await removeDataDir(dataDir);
-      dataDir = await makeDataDir();
-      expect((await post({ text: "x" })).status).toBe(400);
     });
   });
 });

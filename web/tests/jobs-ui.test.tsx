@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { userEvent } from "@/tests/user-event";
 import JobsPage from "@/app/jobs/page";
 import type { Job } from "@/server/csv";
 import { TableView } from "@/features/applications/ui/table-view";
@@ -166,6 +166,8 @@ describe("jobs-lifecycle", () => {
       render(<JobsPage />);
   
       await userEvent.click(await screen.findByRole("button", { name: "Old Job" }));
+      expect(screen.queryByText("First seen")).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Details" }));
       expect(screen.getByText("First seen")).toBeInTheDocument();
       expect(screen.getByText("30 days ago")).toBeInTheDocument();
     });
@@ -176,6 +178,7 @@ describe("jobs-lifecycle", () => {
       render(<JobsPage />);
   
       await userEvent.click(await screen.findByRole("button", { name: "Old Job" }));
+      await userEvent.click(screen.getByRole("button", { name: "Details" }));
       expect(screen.getByText("Later than the first sighting")).toBeInTheDocument();
     });
   
@@ -185,6 +188,7 @@ describe("jobs-lifecycle", () => {
       render(<JobsPage />);
   
       await userEvent.click(await screen.findByRole("button", { name: "Old Job" }));
+      await userEvent.click(screen.getByRole("button", { name: "Details" }));
       expect(screen.getByText("First seen")).toBeInTheDocument();
       expect(screen.queryByText(/days ago/)).not.toBeInTheDocument();
       expect(screen.queryByText("Later than the first sighting")).not.toBeInTheDocument();
@@ -936,14 +940,25 @@ describe("job-dialog-resume", () => {
     it("lists None plus current resumes only, excluding snapshots", async () => {
       renderDialog();
       const select = await screen.findByRole("combobox", { name: "Resume" });
+      await userEvent.click(select);
       await waitFor(() =>
-        expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual([
+        expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
           "None",
           "backend",
           "frontend",
         ])
       );
-      expect(select).toHaveClass("input", "input--sm");
+      await userEvent.type(select, "FRONT");
+      expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["frontend"]);
+      expect(calls("PUT /api/jobs/acme-ml-aaaa1111/submitted")).toHaveLength(0);
+      await userEvent.keyboard("{Escape}");
+      expect(select).toHaveValue("None");
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+      const create = screen.getByRole("button", { name: "New resume" });
+      expect(create).toHaveClass("btn");
+      expect(create.closest("form")).toHaveAttribute("action", "/resume");
+      expect(new FormData(create.closest("form")!).get("create")).toBe("1");
+      expect(new FormData(create.closest("form")!).get("prefill")).toBe("ml-engineer-acme");
     });
 
     it("sends PUT with the tag when choosing a resume and shows version and link", async () => {
@@ -954,15 +969,16 @@ describe("job-dialog-resume", () => {
         });
       renderDialog();
       const select = await screen.findByRole("combobox", { name: "Resume" });
-      await waitFor(() => expect(within(select).getAllByRole("option")).toHaveLength(3));
+      await userEvent.click(select);
+      await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3));
 
-      await userEvent.selectOptions(select, "backend");
+      await userEvent.click(screen.getByRole("option", { name: "backend" }));
 
       await waitFor(() => expect(calls("PUT /api/jobs/acme-ml-aaaa1111/submitted")).toHaveLength(1));
       expect(JSON.parse(calls("PUT /api/jobs/acme-ml-aaaa1111/submitted")[0][1].body)).toEqual({ tag: "backend" });
       expect(select).toHaveValue("backend");
       expect(screen.getByText("v1")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/resume?tag=backend-v1");
+      expect(new FormData(screen.getByRole("button", { name: "Open resume" }).closest("form")!).get("tag")).toBe("backend-v1");
     });
 
     it("sends PUT with null when choosing None and clears version, link and Changed", async () => {
@@ -979,19 +995,20 @@ describe("job-dialog-resume", () => {
       await waitFor(() => expect(select).toHaveValue("backend"));
       expect(screen.getByText("v1")).toBeInTheDocument();
       expect(screen.getByText("Changed")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/resume?tag=backend-v1");
+      expect(new FormData(screen.getByRole("button", { name: "Open resume" }).closest("form")!).get("tag")).toBe("backend-v1");
 
-      await userEvent.selectOptions(select, "");
+      await userEvent.click(select);
+      await userEvent.click(screen.getByRole("option", { name: "None" }));
 
       await waitFor(() => expect(calls("PUT /api/jobs/acme-ml-aaaa1111/submitted")).toHaveLength(1));
       expect(JSON.parse(calls("PUT /api/jobs/acme-ml-aaaa1111/submitted")[0][1].body)).toEqual({ tag: null });
-      expect(select).toHaveValue("");
+      expect(select).toHaveValue("None");
       expect(screen.queryByText("v1")).not.toBeInTheDocument();
       expect(screen.queryByText("Changed")).not.toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: "Open" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Open resume" })).not.toBeInTheDocument();
     });
 
-    it("disables the select while saving", async () => {
+    it("disables the typeahead while saving", async () => {
       let resolvePut!: (value: ReturnType<typeof json>) => void;
       routes["PUT /api/jobs/acme-ml-aaaa1111/submitted"] = () =>
         new Promise((resolve) => {
@@ -1000,9 +1017,10 @@ describe("job-dialog-resume", () => {
 
       renderDialog();
       const select = await screen.findByRole("combobox", { name: "Resume" });
-      await waitFor(() => expect(within(select).getAllByRole("option")).toHaveLength(3));
+      await userEvent.click(select);
+      await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3));
 
-      const selection = userEvent.selectOptions(select, "backend");
+      const selection = userEvent.click(screen.getByRole("option", { name: "backend" }));
       await waitFor(() => expect(select).toBeDisabled());
 
       resolvePut(
@@ -1027,7 +1045,8 @@ describe("job-dialog-resume", () => {
       const select = await screen.findByRole("combobox", { name: "Resume" });
       await waitFor(() => expect(select).toHaveValue("backend"));
 
-      await userEvent.selectOptions(select, "frontend");
+      await userEvent.click(select);
+      await userEvent.click(screen.getByRole("option", { name: "frontend" }));
 
       expect(await within(screen.getByRole("status")).findByText("Could not save the resume.")).toBeInTheDocument();
       expect(select).toHaveValue("backend");
@@ -1046,14 +1065,15 @@ describe("job-dialog-resume", () => {
       renderDialog();
       const select = await screen.findByRole("combobox", { name: "Resume" });
       await waitFor(() => expect(select).toHaveValue("gone-v2"));
-      expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      await userEvent.click(select);
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
         "None",
         "gone-v2",
         "frontend",
       ]);
       expect(screen.getByText("v2")).toBeInTheDocument();
       expect(screen.getByText("Changed")).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/resume?tag=gone-v2");
+      expect(new FormData(screen.getByRole("button", { name: "Open resume" }).closest("form")!).get("tag")).toBe("gone-v2");
     });
 
     it("keeps the live tag selected when PUT creates the first snapshot of a resume", async () => {
@@ -1066,13 +1086,15 @@ describe("job-dialog-resume", () => {
 
       renderDialog();
       const select = await screen.findByRole("combobox", { name: "Resume" });
-      await waitFor(() => expect(within(select).getAllByRole("option")).toHaveLength(3));
+      await userEvent.click(select);
+      await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(3));
 
-      await userEvent.selectOptions(select, "backend");
+      await userEvent.click(screen.getByRole("option", { name: "backend" }));
 
       await waitFor(() => expect(screen.getByText("v1")).toBeInTheDocument());
       expect(select).toHaveValue("backend");
-      expect(within(select).getAllByRole("option").map((o) => o.textContent)).toEqual([
+      await userEvent.click(select);
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
         "None",
         "backend",
         "frontend",
@@ -1094,6 +1116,144 @@ describe("job-dialog-resume", () => {
       expect(screen.queryByRole("link", { name: /ML Engineer/i })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Apply directly" })).not.toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "ML Engineer" })).toBeInTheDocument();
+    });
+  });
+
+  describe("JobDialog compact layout", () => {
+    it("renders header summary omitting empty parts and salary on its own line", async () => {
+      const richJob = {
+        ...job,
+        is_remote: "True",
+        job_type: "fulltime",
+        job_level: "senior",
+        min_amount: "140000",
+        max_amount: "180000",
+        currency: "AUD",
+        interval: "yearly",
+      } as Job;
+      render(
+        <ToastProvider>
+          <JobDialog job={richJob} busy={false} onClose={vi.fn()} onChange={vi.fn()} />
+        </ToastProvider>
+      );
+      await screen.findByRole("combobox", { name: "Resume" });
+      const header = screen.getByRole("dialog").querySelector(".drawer-header") as HTMLElement;
+      expect(header.querySelector(".drawer-summary")).toHaveTextContent("Sydney · Remote · fulltime · senior");
+      const salary = header.querySelector(".salary-display") as HTMLElement;
+      expect(salary).toHaveTextContent(/AUD 140,000 – 180,000 \/ yearly/);
+    });
+
+    it("omits empty parts and hides summary line when all summary fields are empty", async () => {
+      const sparseJob = { ...job, location: "", is_remote: "False", country: "", city: "" } as Job;
+      render(
+        <ToastProvider>
+          <JobDialog job={sparseJob} busy={false} onClose={vi.fn()} onChange={vi.fn()} />
+        </ToastProvider>
+      );
+      await screen.findByRole("combobox", { name: "Resume" });
+      const header = screen.getByRole("dialog").querySelector(".drawer-header") as HTMLElement;
+      expect(header.querySelector(".drawer-summary")).toBeNull();
+      expect(header.querySelector(".salary-display")).toBeNull();
+    });
+
+    it("orders body as Status, Resume fit, Documents, then secondary line with Details disclosure", async () => {
+      const detailedJob = {
+        ...job,
+        site: "linkedin",
+        date_posted: "2026-11-01",
+      } as Job;
+      render(
+        <ToastProvider>
+          <JobDialog job={detailedJob} busy={false} onClose={vi.fn()} onChange={vi.fn()} />
+        </ToastProvider>
+      );
+      await screen.findByRole("combobox", { name: "Resume" });
+      const body = screen.getByRole("dialog").querySelector(".drawer-body") as HTMLElement;
+      const statusEl = within(body).getByText("Status");
+      const fitEl = within(body).getByRole("heading", { name: "Resume fit" });
+      const resumeEl = within(body).getByLabelText("Resume");
+      const coverEl = within(body).getByLabelText("Cover letter");
+      const detailsBtn = within(body).getByRole("button", { name: "Details" });
+
+      expect(statusEl.compareDocumentPosition(fitEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(fitEl.compareDocumentPosition(resumeEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(resumeEl.compareDocumentPosition(coverEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(coverEl.compareDocumentPosition(detailsBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(body.querySelector(".drawer-meta-line")).toHaveTextContent(/linkedin · Posted /);
+      expect(detailsBtn).toHaveAttribute("aria-expanded", "false");
+    });
+
+    it("expands Details to show lifecycle fields and industry, and resets when switching jobs", async () => {
+      const closedJob = {
+        ...job,
+        job_id: "acme-ml-aaaa1111",
+        site: "seek",
+        first_seen_at: "2026-10-01T00:00:00Z",
+        last_seen_at: "2026-10-05T00:00:00Z",
+        date_posted: "2026-10-03",
+        closed_at: "2026-10-10T00:00:00Z",
+        closed_reason: "url_404",
+        company_industry: "Software",
+      } as Job;
+      const otherJob = { ...job, job_id: "beta-ml-bbbb2222", title: "Platform Engineer" } as Job;
+      routes["GET /api/jobs/beta-ml-bbbb2222/match"] = () => json(200, { hasDescription: false, ranking: [] });
+      routes["GET /api/jobs/beta-ml-bbbb2222/submitted"] = () => json(200, { submitted: null, changed: false });
+
+      const { rerender } = render(
+        <ToastProvider>
+          <JobDialog job={closedJob} busy={false} onClose={vi.fn()} onChange={vi.fn()} />
+        </ToastProvider>
+      );
+      await screen.findByRole("combobox", { name: "Resume" });
+      const detailsBtn = screen.getByRole("button", { name: "Details" });
+      expect(detailsBtn).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByText("First seen")).not.toBeInTheDocument();
+      expect(screen.queryByText("Last seen")).not.toBeInTheDocument();
+      expect(screen.queryByText("Software")).not.toBeInTheDocument();
+
+      await userEvent.click(detailsBtn);
+      expect(detailsBtn).toHaveAttribute("aria-expanded", "true");
+      expect(screen.getByText("First seen")).toBeInTheDocument();
+      expect(screen.getByText("Last seen")).toBeInTheDocument();
+      expect(screen.getByText("Closed", { selector: ".lifecycle-badge" })).toBeInTheDocument();
+      expect(screen.getByText(/url_404/)).toBeInTheDocument();
+      expect(screen.getByText("Later than the first sighting")).toBeInTheDocument();
+      expect(screen.getByText("Software")).toBeInTheDocument();
+
+      rerender(
+        <ToastProvider>
+          <JobDialog job={otherJob} busy={false} onClose={vi.fn()} onChange={vi.fn()} />
+        </ToastProvider>
+      );
+      expect(screen.getByRole("button", { name: "Details" })).toHaveAttribute("aria-expanded", "false");
+      expect(screen.queryByText("First seen")).not.toBeInTheDocument();
+      await waitFor(() => expect(calls("GET /api/jobs/beta-ml-bbbb2222/submitted")).toHaveLength(1));
+      await screen.findByText("No description");
+    });
+
+    it("renders a sticky footer outside the scrolling body with triage/status left and Apply directly right", async () => {
+      const untriagedDirect = {
+        ...job,
+        status: "" as const,
+        job_url_direct: "https://company.example/apply",
+      } as Job;
+      render(
+        <ToastProvider>
+          <JobDialog job={untriagedDirect} busy={false} onClose={vi.fn()} onChange={vi.fn()} />
+        </ToastProvider>
+      );
+      await screen.findByRole("combobox", { name: "Resume" });
+      const dialog = screen.getByRole("dialog");
+      const body = dialog.querySelector(".drawer-body") as HTMLElement;
+      const footer = dialog.querySelector(".drawer-footer") as HTMLElement;
+      expect(footer).not.toBeNull();
+      expect(body.contains(footer)).toBe(false);
+      expect(within(footer).getByRole("button", { name: "Shortlist" })).toBeInTheDocument();
+      expect(within(footer).getByRole("button", { name: "Skip" })).toBeInTheDocument();
+      expect(within(footer).getByRole("button", { name: /^Status of/ })).toBeInTheDocument();
+      const apply = within(footer).getByRole("link", { name: "Apply directly" });
+      expect(apply).toHaveAttribute("href", "https://company.example/apply");
+      expect(apply).toHaveClass("btn-primary");
     });
   });
 });

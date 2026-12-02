@@ -1,7 +1,6 @@
 import "server-only";
 import fs from "fs/promises";
 import path from "path";
-import { analysisFilesForTags } from "../analysis-store";
 import { atomicWriteFile, renameWithRetry } from "../file-ops";
 import { resumeLibraryDir } from "../profile-paths";
 import { isValidTag, MAX_TAG_LENGTH } from "@/shared/lib/tag";
@@ -113,10 +112,7 @@ export async function moveToTrash(
   const cleared = plan.cleared.map((fork) => ({ ...fork, identity: resumeIdentity(byTag.get(fork.tag)!) }));
   const entry: Omit<TrashEntry, "id"> = { tags: plan.removedTags, cleared, deletedAt, external: Object.fromEntries(external) };
   const moves = entry.tags.map((tag) => ({ from: path.join(library, tag), to: path.join(entryDir, tag) }));
-  const analyses = await analysisFilesForTags(profile, entry.tags);
-  const analysisStage = path.join(entryDir, ".analyses");
-  moves.push(...analyses.map((from) => ({ from, to: path.join(analysisStage, path.basename(from)) })));
-  await fs.mkdir(analyses.length ? analysisStage : entryDir, { recursive: true });
+  await fs.mkdir(entryDir, { recursive: true });
   const journal = path.join(entryDir, RECOVERY_FILE);
   await runTrashMutation(
     journal, moves, edits,
@@ -127,9 +123,6 @@ export async function moveToTrash(
     () => fs.rm(entryDir, { recursive: true, force: true })
   );
 
-  if (analyses.length) {
-    await fs.rm(analysisStage, { recursive: true, force: true }).catch((error) => console.error(error));
-  }
   const committed = await listTrash(profile);
   for (const old of committed.slice(MAX_ENTRIES)) {
     await fs.rm(path.join(root, old.id), { recursive: true, force: true }).catch((error) => console.error(error));

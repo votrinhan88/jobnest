@@ -1,17 +1,10 @@
 import type { NextRequest } from "next/server";
 import { getActiveProfile } from "@/server/profile";
-import { readOriginal, readResumeText } from "@/server/resumes/library";
-import { readMeta } from "@/server/resumes/meta-store";
-import { isValidTag } from "@/shared/lib/tag";
+import { readResumeDownload } from "@/server/resumes/export";
 
 type Context = { params: Promise<{ tag: string }> };
 
 const NO_RESUME = { error: "Resume not found" };
-
-const CONTENT_TYPES: Record<string, string> = {
-  pdf: "application/pdf",
-};
-const TEXT_TYPE = "text/plain; charset=utf-8";
 
 // Quotes, backslashes, control characters and non-ASCII would break the quoted filename, so they are dropped here
 // and the full name travels in filename* instead.
@@ -32,28 +25,14 @@ export async function GET(request: NextRequest, { params }: Context) {
   }
 
   const { tag } = await params;
-  const original = await readOriginal(profile, tag);
-  if (!original) {
-    return Response.json(NO_RESUME, { status: 404 });
-  }
+  const file = await readResumeDownload(profile, tag);
+  if (!file) return Response.json(NO_RESUME, { status: 404 });
 
   const download = new URL(request.url).searchParams.get("download") === "1";
-  const edited = isValidTag(tag) ? (await readMeta(profile, tag))?.edited : undefined;
-  const text = edited ? await readResumeText(profile, tag) : null;
-  if (text !== null) {
-    return new Response(text, {
-      headers: {
-        "Content-Type": "text/markdown; charset=utf-8",
-        "Content-Disposition": disposition(`${tag}.md`, download),
-        "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "no-store",
-      },
-    });
-  }
-  return new Response(Buffer.from(original.bytes), {
+  return new Response(file.content, {
     headers: {
-      "Content-Type": CONTENT_TYPES[original.ext] ?? TEXT_TYPE,
-      "Content-Disposition": disposition(`${tag}.${original.ext}`, download),
+      "Content-Type": file.contentType,
+      "Content-Disposition": disposition(file.filename, download),
       "X-Content-Type-Options": "nosniff",
       "Cache-Control": "no-store",
     },

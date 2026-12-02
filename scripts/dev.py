@@ -1,6 +1,7 @@
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -34,6 +35,13 @@ def plan(name: str) -> list[tuple[str, list[str]]]:
 
 
 def _resolve(argv: list[str]) -> list[str]:
+    if argv[:2] == ["uv", "run"]:
+        executable = "Scripts/python.exe" if sys.platform == "win32" else "bin/python"
+        python = REPO_ROOT / ".venv" / executable
+        if python.is_file():
+            if argv[2] == "python":
+                return [str(python), *argv[3:]]
+            return [str(python), "-m", *argv[2:]]
     program = shutil.which(argv[0])
     return [program or argv[0], *argv[1:]]
 
@@ -59,14 +67,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"unknown command: {name}", file=sys.stderr)
         return 2
 
+    started = time.perf_counter()
     for cwd, command in steps:
         if dry_run:
             print(f"[{cwd}] {' '.join(command)}")
             continue
+        step_started = time.perf_counter()
         result = subprocess.run(_resolve(command), cwd=REPO_ROOT / cwd)
+        print(f"[{cwd}] {' '.join(command)}: {time.perf_counter() - step_started:.1f}s", flush=True)
         if result.returncode != 0:
             return result.returncode
 
+    if not dry_run:
+        print(f"total {time.perf_counter() - started:.1f}s")
     return 0
 
 

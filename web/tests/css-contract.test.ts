@@ -6,7 +6,7 @@ type Props = Record<string, string>;
 
 const tokenCss = styleFile("tokens.css");
 const baseCss = styleFile("base.css");
-const resumeCss = styleFile("resume.css");
+const documentCss = webSource("shared/ui/document-workspace.css");
 const reviewCss = styleFile("review.css");
 const mobileCss = styleFile("mobile.css");
 const root = rule(tokenCss, ":root");
@@ -245,15 +245,15 @@ describe("resume graph and palette", () => {
   });
 
   it("reserves a transparent left border so selection does not shift content", () => {
-    const row = mergedRule(allCss, ".resume-graph-row");
+    const row = mergedRule(allCss, ".document-library-row");
     expect(row["box-sizing"]).toBe("border-box");
     expect(row["border-left"]).toBe("3px solid transparent");
   });
 
   it("tints the selected row stronger than hover", () => {
-    const hover = rule(allCss, ".resume-graph-row:hover");
-    const selected = rule(allCss, ".resume-graph-row--selected");
-    const selectedHover = rule(allCss, ".resume-graph-row--selected:hover");
+    const hover = rule(allCss, ".document-library-row:hover");
+    const selected = rule(allCss, ".document-library-row--selected");
+    const selectedHover = rule(allCss, ".document-library-row--selected:hover");
     expect(selected["border-left-color"]).toBe("var(--app-accent)");
     expect(mixPercent(selected.background)).toBeGreaterThan(mixPercent(hover.background));
     expect(mixPercent(selectedHover.background)).toBeGreaterThanOrEqual(mixPercent(selected.background));
@@ -269,15 +269,15 @@ describe("resume graph and palette", () => {
   it("keeps resume scrollbars on the global thin style", () => {
     expect(rule(baseCss, "*")["scrollbar-width"]).toBe("thin");
     expect(rule(baseCss, "*::-webkit-scrollbar")).toMatchObject({ width: "6px", height: "6px" });
-    expect(rule(resumeCss, ".resume-sheet-frame")["scrollbar-width"]).toBe("thin");
-    expect(resumeCss).not.toMatch(/scrollbar-width:\s*auto/);
-    expect(resumeCss).not.toMatch(/::-webkit-scrollbar/);
+    expect(rule(documentCss, ".resume-sheet-frame")["scrollbar-width"]).toBe("thin");
+    expect(documentCss).not.toMatch(/scrollbar-width:\s*auto/);
+    expect(documentCss).not.toMatch(/::-webkit-scrollbar/);
   });
 
   it("keeps the white document on the themed sheet background", () => {
-    expect(rule(resumeCss, ".resume-page").background).toBe("#fff");
-    expect(rule(resumeCss, ".resume-sheet-frame").background).toContain("var(--app-surface)");
-    expect(resumeCss).not.toContain("#dcdcdc");
+    expect(rule(documentCss, ".resume-page").background).toBe("#fff");
+    expect(rule(documentCss, ".resume-sheet-frame").background).toContain("var(--app-surface)");
+    expect(documentCss).not.toContain("#dcdcdc");
   });
 });
 
@@ -347,8 +347,10 @@ describe("layout and overflow guards", () => {
     ["Back button keeps its arrow box", ".resume-detail-head--editing .btn.resume-back", { padding: "0" }],
     ["Back arrow does not shrink", ".resume-back svg", { flex: "none" }],
     ["save status reserves width and ellipsizes", ".resume-save-status", { "inline-size": "7em", "text-overflow": "ellipsis" }],
-    ["drawer resume value fills its cell", ".drawer-resume-value", { flex: "1", "min-width": "0" }],
-    ["drawer resume select does not overflow", ".drawer-field--resume .drawer-resume-select", { width: "100%", "max-width": "100%" }],
+    ["drawer labels fit on one line", ".drawer-label", { width: "98px", "white-space": "nowrap" }],
+    ["drawer typeahead leaves space for New", ".drawer-typeahead-controls", { gap: "16px" }],
+    ["drawer typeahead input fills the row", ".drawer-typeahead-controls .input", { flex: "1", "max-width": "none", "min-width": "0" }],
+    ["drawer typeahead choices float over the dialog", ".drawer-typeahead-options,\n.drawer-typeahead-empty", { position: "absolute", left: "0", right: "0" }],
     ["conflict list has no bullets", ".resume-conflicts", { "list-style": "none", padding: "0" }],
     ["conflict block wraps long lines", ".resume-conflict pre", { "white-space": "pre-wrap", "overflow-wrap": "anywhere" }],
     ["fit table cells wrap words", ".fit-table th,\n.fit-table td", { "overflow-wrap": "break-word" }],
@@ -360,7 +362,7 @@ describe("layout and overflow guards", () => {
     ["profile panel collapses by grid rows and hides", ".profile-edit", { "grid-template-rows": "0fr", visibility: "hidden" }],
     ["open profile panel expands", ".profile-edit--open", { "grid-template-rows": "1fr", visibility: "visible" }],
     ["collapsed profile panel leaves no padding to show", ".profile-edit-inner", { padding: "0 14px", overflow: "hidden" }],
-    ["long resume names truncate in the grid cell", ".resume-graph-tag", { "min-width": "0", overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap" }],
+    ["long resume names truncate in the grid cell", ".document-library-tag", { "min-width": "0", overflow: "hidden", "text-overflow": "ellipsis", "white-space": "nowrap" }],
   ];
 
   it.each(cases)("%s", (_name, selector, props) => {
@@ -396,7 +398,38 @@ describe("layout and overflow guards", () => {
 
   it("stacks the drawer resume field below 700px", () => {
     expect(allCss).toMatch(
-      /@media\s*\(max-width:\s*700px\)\s*\{[^}]*\.drawer-field--resume\s*\{[^}]*flex-direction:\s*column/
+      /@media\s*\(max-width:\s*700px\)\s*\{[\s\S]*\.drawer-field--resume\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/
+    );
+  });
+
+  it("uses the compact job dialog footprint, backdrop, sticky footer, and flat fit block", () => {
+    expect(rule(allCss, ".drawer-backdrop").background).toBe("rgba(0, 0, 0, 0.45)");
+    expect(rule(allCss, ".drawer")).toMatchObject({
+      width: "min(640px, calc(100vw - 32px))",
+      "max-height": "85dvh",
+      "border-radius": "12px",
+      display: "flex",
+      "flex-direction": "column",
+      overflow: "hidden",
+    });
+    expect(rule(allCss, ".drawer-title-link")["font-size"]).toBe("var(--text-2xl)");
+    expect(rule(allCss, ".drawer-body")).toMatchObject({
+      flex: "1",
+      "overflow-y": "auto",
+      padding: "20px",
+      gap: "16px",
+    });
+    expect(rule(allCss, ".drawer-footer")).toMatchObject({
+      display: "flex",
+      "justify-content": "space-between",
+      "flex-shrink": "0",
+    });
+    const fit = rule(allCss, ".fit-section--summary");
+    expect(fit.background).toBe("var(--app-surface)");
+    expect(fit.border).toContain("var(--app-border)");
+    expect(fit["box-shadow"]).toBeUndefined();
+    expect(allCss).toMatch(
+      /@media\s*\(max-width:\s*700px\)\s*\{[\s\S]*\.drawer\s*\{[^}]*width:\s*calc\(100vw - 16px\)/
     );
   });
 
@@ -428,7 +461,58 @@ describe("layout and overflow guards", () => {
     expect(allCss).not.toContain(".filter-bar");
     expect(allCss).not.toContain(".profile-edit-card");
     expect(allCss).not.toContain("profile-autosave-pill");
+    expect(allCss).not.toContain(".document-workspace--wide");
   });
+});
+
+describe("document library CSS boundary", () => {
+  function extractSelectors(css: string): string[] {
+    const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    const selectors: string[] = [];
+    let i = 0;
+    while (i < withoutComments.length) {
+      const open = withoutComments.indexOf("{", i);
+      if (open === -1) break;
+      const header = withoutComments.slice(i, open).trim();
+      if (header.startsWith("@media") || header.startsWith("@supports")) {
+        let depth = 1;
+        let j = open + 1;
+        while (j < withoutComments.length && depth > 0) {
+          if (withoutComments[j] === "{") depth++;
+          else if (withoutComments[j] === "}") depth--;
+          j++;
+        }
+        selectors.push(...extractSelectors(withoutComments.slice(open + 1, j - 1)));
+        i = j;
+        continue;
+      }
+      const close = withoutComments.indexOf("}", open);
+      if (close === -1) break;
+      if (!header.startsWith("@")) {
+        for (const part of header.split(",")) {
+          const normalized = part.replace(/\s+/g, " ").trim();
+          if (normalized) selectors.push(normalized);
+        }
+      }
+      i = close + 1;
+    }
+    return selectors;
+  }
+
+  const sharedSelectors = new Set(extractSelectors(documentCss));
+  const sharedClassPattern =
+    /\.(?:resume-workspace|resume-main|resume-preview|resume-library|resume-actions|resume-detail-head|resume-title-line|resume-item-info|resume-trash|document-library-|document-table|document-workspace|page-content|page-header|page-title)\b/;
+
+  it.each(["resume.css", "cover-letter.css"])(
+    "%s declares no shared shell/table/head/trash/filter rules and duplicates no shared selector",
+    (file) => {
+      const selectors = extractSelectors(styleFile(file));
+      const forbidden = selectors.filter((sel) => sharedClassPattern.test(sel));
+      const duplicated = selectors.filter((sel) => sharedSelectors.has(sel));
+      expect(forbidden, `${file} shared-region selectors`).toEqual([]);
+      expect(duplicated, `${file} duplicated shared selectors`).toEqual([]);
+    }
+  );
 });
 
 describe("reduced motion", () => {

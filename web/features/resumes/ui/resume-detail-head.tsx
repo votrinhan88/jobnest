@@ -1,11 +1,17 @@
 "use client";
 
-import { type ReactNode, useEffect, useState } from "react";
-import { ArrowLeft, LockKeyhole, LockKeyholeOpen } from "lucide-react";
+import { useEffect, useState } from "react";
 import { planResumeDelete } from "@/shared/lib/resumes/delete-plan";
 import type { ResumeMeta } from "@/shared/types/resumes/meta-store";
 import { useToast } from "@/shared/ui/toast";
-import { useDismiss } from "@/features/resumes/ui/use-dismiss";
+import { DocumentLinkJob } from "@/shared/ui/document-link-job";
+import { DocumentExport } from "@/shared/ui/document-editor";
+import { documentErrorText } from "@/shared/ui/use-document-draft";
+import { useDismiss } from "@/shared/ui/use-dismiss";
+import {
+  DocumentDeleteConfirm, DocumentHead, DocumentLock, DocumentMenu, DocumentMenuItem,
+  DocumentRenameError, DocumentSaveStatus, DocumentStartVersion, DocumentTitle, DocumentVersions,
+} from "@/shared/ui/document-head";
 import { isSnapshot, newerParentSnapshot, newestSnapshot, resumeTagOf, snapshotBelongsTo, snapshotsOf } from "@/shared/lib/resumes/snapshots";
 import { useDeleteResume, useForkResume, useMergeResume, useRenameResume } from "@/features/resumes/ui/use-resume-detail-actions";
 import { OutdatedDot } from "@/features/resumes/ui/outdated-dot";
@@ -23,34 +29,6 @@ function resumePath(tag: string): string {
   return `/api/resumes/${encodeURIComponent(tag)}`;
 }
 
-function TitleLine({
-  editing,
-  version,
-  status,
-  children,
-}: {
-  editing: boolean;
-  version: number;
-  status: ReactNode;
-  children: ReactNode;
-}) {
-  if (!editing) {
-    return (
-      <div className="resume-title-line resume-title-line--status">
-        {children}
-        {status}
-      </div>
-    );
-  }
-  return (
-    <div className="resume-title-line">
-      {children}
-      <span className="resume-version">{`v${version}`}</span>
-      {status}
-    </div>
-  );
-}
-
 export function ResumeDetailHead({
   meta,
   all,
@@ -65,7 +43,8 @@ export function ResumeDetailHead({
   onRenamed,
   onForked,
   onDeleted,
-  onSlot,
+  exportReady,
+  onPrint,
   saveAction,
   canSave,
   saveStatus,
@@ -83,7 +62,8 @@ export function ResumeDetailHead({
   onRenamed: (tag: string) => Promise<void> | void;
   onForked: (tag: string) => Promise<void> | void;
   onDeleted: () => Promise<void> | void;
-  onSlot?: (element: HTMLElement | null) => void;
+  exportReady?: boolean;
+  onPrint?: () => void;
   saveAction?: () => void;
   canSave?: boolean;
   saveStatus?: string;
@@ -91,6 +71,8 @@ export function ResumeDetailHead({
   const toast = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const [jobsOpen, setJobsOpen] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [jobsRevision, setJobsRevision] = useState(0);
   const [jobs, setJobs] = useState<ResumeJob[]>([]);
   const [confirmEdit, setConfirmEdit] = useState(false);
   const rename = useRenameResume(meta, onRenamed);
@@ -149,9 +131,8 @@ export function ResumeDetailHead({
     return () => {
       controller.abort();
     };
-  }, [source]);
+  }, [source, jobsRevision]);
 
-  useDismiss(menuOpen, "[data-resume-menu]", () => setMenuOpen(false));
   useDismiss(fork.forking || deletion.deleting || jobsOpen, ".resume-popover", () => {
     fork.setForking(false);
     deletion.setDeleting(false);
@@ -162,6 +143,7 @@ export function ResumeDetailHead({
   function startRename() {
     rename.startRename();
     setMenuOpen(false);
+    setLinkOpen(false);
     deletion.setDeleting(false);
     setJobsOpen(false);
   }
@@ -169,6 +151,7 @@ export function ResumeDetailHead({
   function startFork() {
     fork.startFork();
     setMenuOpen(false);
+    setLinkOpen(false);
     rename.setRenaming(false);
     deletion.setDeleting(false);
     setJobsOpen(false);
@@ -177,6 +160,7 @@ export function ResumeDetailHead({
   function startDelete() {
     deletion.startDelete();
     setMenuOpen(false);
+    setLinkOpen(false);
     rename.setRenaming(false);
     setJobsOpen(false);
   }
@@ -184,98 +168,55 @@ export function ResumeDetailHead({
   function openJobs() {
     setJobsOpen(true);
     setMenuOpen(false);
+    setLinkOpen(false);
     rename.setRenaming(false);
     fork.setForking(false);
     deletion.setDeleting(false);
   }
 
+  function openLinkJob() {
+    setLinkOpen(true);
+    setJobsOpen(false);
+    rename.cancelRename();
+    fork.setForking(false);
+    deletion.cancelDelete();
+  }
+
+  async function linkJob(jobId: string | null) {
+    if (!jobId) return "Pick a job.";
+    const response = await fetch(`/api/jobs/${encodeURIComponent(jobId)}/submitted`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tag: meta.tag }),
+    }).catch(() => null);
+    if (!response?.ok) return documentErrorText(response, "The job link could not be saved.");
+    setJobsRevision((revision) => revision + 1);
+    await onUpdated();
+    return null;
+  }
+
   return (
-    <div className={editing ? "resume-detail-head resume-detail-head--editing" : "resume-detail-head"}>
-      {editing && (
-        <button type="button" className="btn btn-secondary resume-back" aria-label="Back" onClick={onBack}>
-          <ArrowLeft size={18} aria-hidden="true" />
-        </button>
-      )}
-      <div className="resume-item-info">
-        <TitleLine
-          editing={editing}
-          version={shownVersion}
-          status={
-          <>
-        {editing && !readOnly && <span role="status" aria-live="polite" className="resume-version resume-save-status" title={saveStatus}>{saveStatus}</span>}
-        {!editing && (
-        <button
-          type="button"
-          className="btn btn-secondary lock-button"
-          data-state={locked ? "locked" : "unlocked"}
-          aria-label={locked ? "Unlock" : "Lock"}
-          onClick={lock}
-        >
-          {locked ? (
-            <LockKeyhole key="locked" className="lock-button__icon" size={16} aria-hidden="true" />
-          ) : (
-            <LockKeyholeOpen key="unlocked" className="lock-button__icon" size={16} aria-hidden="true" />
+    <DocumentHead
+      editing={editing}
+      onBack={onBack}
+      title={<DocumentTitle tag={meta.tag} readOnly={readOnly} disabled={isSnapshot(meta)} rename={rename} onRename={startRename} />}
+      titleError={<DocumentRenameError rename={rename} />}
+      status={
+        <>
+          {editing && <span className="resume-version">{`v${shownVersion}`}</span>}
+          {editing && !readOnly && <DocumentSaveStatus status={saveStatus ?? "Saved"} />}
+          {!editing && <DocumentLock locked={locked} onClick={lock} />}
+          {!editing && listedVersions.length > 0 && all.some((item) => item.tag === source) && (
+            <DocumentVersions value={meta.tag} onChange={onOpenVersion} options={[
+              { value: source, version: all.find((item) => item.tag === source)?.version ?? meta.version },
+              ...listedVersions.map((item) => ({ value: item.tag, version: item.version })),
+            ]} />
           )}
-        </button>
-        )}
-        {!editing && listedVersions.length > 0 && all.some((item) => item.tag === source) && (
-          <select
-            className="input input--sm resume-version-select"
-            aria-label="Version"
-            value={meta.tag}
-            onChange={(e) => onOpenVersion(e.target.value)}
-          >
-            <option value={source}>{`v${all.find((item) => item.tag === source)?.version ?? meta.version}`}</option>
-            {listedVersions.map((item) => (
-              <option key={item.tag} value={item.tag}>{`v${item.version}`}</option>
-            ))}
-          </select>
-        )}
-          </>
-        }
-        >
-        {readOnly ? (
-          <h2 className="section-title">{meta.tag}</h2>
-        ) : rename.renaming ? (
-          <form className="resume-rename" onSubmit={rename.saveRename}>
-            <span className="resume-rename-sizer" data-value={rename.renameValue}>
-              <input
-                autoFocus
-                className="input input--sm"
-                aria-label={`New tag for ${meta.tag}`}
-                value={rename.renameValue}
-                onChange={(e) => rename.setRenameValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") rename.cancelRename();
-                }}
-                onBlur={rename.cancelRename}
-                onFocus={(e) => e.target.setSelectionRange(e.target.value.length, e.target.value.length)}
-              />
-            </span>
-          </form>
-        ) : (
-          <h2 className="section-title">
-            <button
-              type="button"
-              className="resume-title-button"
-              title="Rename"
-              disabled={isSnapshot(meta)}
-              onClick={startRename}
-              onKeyDown={(e) => {
-                if (e.key === "F2") startRename();
-              }}
-            >
-              {meta.tag}
-            </button>
-          </h2>
-        )}
-        </TitleLine>
-        {rename.renaming && rename.renameError && (
-          <span role="alert" className="hint resume-rename-error">{rename.renameError}</span>
-        )}
-      </div>
-      <div className="resume-actions">
-        {editing && <div className="resume-bar-slot" ref={onSlot} />}
+        </>
+      }
+      actions={
+        <>
+        <DocumentExport disabled={!exportReady} onPrint={onPrint} />
         {!editing && newer && (
           <button
             type="button"
@@ -308,39 +249,21 @@ export function ResumeDetailHead({
             Edit
           </button>
         )}
-        <div className="resume-menu" data-resume-menu hidden={readOnly}>
-          <button
-            type="button"
-            className="btn btn-secondary resume-menu-button"
-            aria-label="More actions"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            data-badge={editing && (newer || forksBehind > 0) ? "true" : undefined}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            {"⋯"}
-          </button>
-          {menuOpen && (
-            <div role="menu" aria-label={`Actions for ${meta.tag}`} className="resume-menu-list">
-              {editing && !readOnly && (
-                <button type="button" role="menuitem" className="resume-menu-item" disabled={!canSave} onClick={() => { setMenuOpen(false); saveAction?.(); }}>
-                  Save (Ctrl+S)
-                </button>
-              )}
-              {editing && (
-                <button type="button" role="menuitem" className="resume-menu-item" onClick={() => { setMenuOpen(false); void lock(); }}>
-                  {locked ? "Unlock" : "Lock"}
-                </button>
-              )}
+        <DocumentMenu tag={meta.tag} open={menuOpen} onOpenChange={setMenuOpen} hidden={readOnly}
+          badge={editing && Boolean(newer || forksBehind > 0)}
+          save={editing && !readOnly ? { enabled: canSave, action: () => saveAction?.() } : undefined}
+          lock={editing ? { locked, action: () => void lock() } : undefined}
+          link={editing && !readOnly ? { action: openLinkJob, disabled: saveStatus === "Unsaved" || saveStatus === "Save failed" } : undefined}
+          deletion={{ action: startDelete }}>
               {editing && newer && (
-                <button type="button" role="menuitem" className="resume-menu-item" onClick={() => { setMenuOpen(false); void merge.update(); }}>
+                <DocumentMenuItem onClick={() => { setMenuOpen(false); void merge.update(); }}>
                   Update
-                </button>
+                </DocumentMenuItem>
               )}
               {editing && forksBehind > 0 && (
-                <button type="button" role="menuitem" className="resume-menu-item" onClick={() => { setMenuOpen(false); void merge.updateForks(); }}>
+                <DocumentMenuItem onClick={() => { setMenuOpen(false); void merge.updateForks(); }}>
                   {`Update forks (${forksBehind})`}
-                </button>
+                </DocumentMenuItem>
               )}
               <a
                 role="menuitem"
@@ -350,55 +273,21 @@ export function ResumeDetailHead({
               >
                 Download
               </a>
-              <button type="button" role="menuitem" className="resume-menu-item" onClick={openJobs}>
+              <DocumentMenuItem onClick={openJobs}>
                 {`Jobs (${jobs.length})`}
-              </button>
-              <button type="button" role="menuitem" className="resume-menu-item" onClick={startFork}>
+              </DocumentMenuItem>
+              <DocumentMenuItem onClick={startFork}>
                 Fork
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="resume-menu-item resume-menu-item--danger"
-                onClick={startDelete}
-              >
-                Delete
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-      {confirmEdit && (
-        <>
-          <div className="drawer-backdrop" onClick={() => setConfirmEdit(false)} aria-hidden="true" />
-          <div
-            className="drawer resume-confirm"
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Start version ${meta.version + 1}`}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") setConfirmEdit(false);
-            }}
-          >
-            <h3 className="resume-confirm-title">{`Start version ${meta.version + 1}?`}</h3>
-            <div className="resume-actions">
-              <button
-                autoFocus
-                type="button"
-                className="btn btn-primary"
-                onClick={() => {
-                  setConfirmEdit(false);
-                  onEdit();
-                }}
-              >
-                {`Start version ${meta.version + 1}`}
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={() => setConfirmEdit(false)}>
-                Cancel
-              </button>
-            </div>
-          </div>
+              </DocumentMenuItem>
+        </DocumentMenu>
         </>
+      }
+    >
+      {confirmEdit && (
+        <DocumentStartVersion version={meta.version + 1} onCancel={() => setConfirmEdit(false)} onStart={() => {
+          setConfirmEdit(false);
+          onEdit();
+        }} />
       )}
       {fork.forking && (
         <form className="resume-popover" onSubmit={fork.saveFork}>
@@ -419,16 +308,10 @@ export function ResumeDetailHead({
         </form>
       )}
       {deletion.deleting && (
-        <div className="resume-popover">
-          <div className="resume-actions">
-            <span className="resume-item-tag">{`Delete ${meta.tag}?`}</span>
-            <button type="button" className="btn btn-danger" disabled={deletion.deletePending} onClick={() => { if (deletePlan) void deletion.confirmDelete(deletePlan.removedTags); }}>
-              Yes
-            </button>
-            <button type="button" className="btn btn-secondary" onClick={deletion.cancelDelete}>
-              Cancel
-            </button>
-          </div>
+        <DocumentDeleteConfirm
+          tag={meta.tag} pending={deletion.deletePending} onCancel={deletion.cancelDelete}
+          onConfirm={() => { if (deletePlan) void deletion.confirmDelete(deletePlan.removedTags); }}
+        >
           {(hasSnapshots || forkTags.length > 0) && (
             <div className="resume-actions resume-delete-options">
               {hasSnapshots && (
@@ -455,8 +338,9 @@ export function ResumeDetailHead({
             <div role="alert" className="alert alert-error">{`These forks become roots: ${orphans.join(", ")}.`}</div>
           )}
           {deletion.deleteError && <div role="alert" className="alert alert-error">{deletion.deleteError}</div>}
-        </div>
+        </DocumentDeleteConfirm>
       )}
+      {linkOpen && <DocumentLinkJob onLink={linkJob} onClose={() => setLinkOpen(false)} />}
       {jobsOpen && (
         <div className="resume-popover resume-jobs-popover" role="region" aria-label={`Jobs for ${source}`}>
           {jobs.length === 0 ? (
@@ -482,6 +366,6 @@ export function ResumeDetailHead({
           )}
         </div>
       )}
-    </div>
+    </DocumentHead>
   );
 }

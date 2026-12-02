@@ -20,16 +20,29 @@ afterEach(async () => {
 });
 
 describe("MCP registry", () => {
-  it("registers all 9 expected JobNest tools with JSON Schemas", () => {
+  it("registers all 22 expected JobNest tools with JSON Schemas", () => {
     const names = ALL_TOOLS.map((t) => t.name).sort();
     expect(names).toEqual([
+      "add_job",
+      "attach_documents",
+      "create_cover_letter",
+      "export_cover_letter",
+      "export_resume",
       "fork_resume",
       "get_job",
+      "get_resume_fit",
+      "list_applications",
+      "list_cover_letters",
       "list_profiles",
       "list_resumes",
+      "lock_cover_letter",
       "lock_resume",
+      "read_cover_letter",
       "read_resume",
+      "run_scrape",
+      "save_cover_letter",
       "save_resume_text",
+      "scrape_status",
       "search_jobs",
       "update_job_status",
     ]);
@@ -85,7 +98,7 @@ describe("JobNestMcpServer protocol", () => {
 
     const list = await server.handleMessage({ jsonrpc: "2.0", id: 3, method: "tools/list" });
     const tools = (list?.result as { tools: { name: string }[] }).tools;
-    expect(tools).toHaveLength(9);
+    expect(tools).toHaveLength(22);
   });
 
   it("returns isError: true on domain errors and JSON-RPC errors on protocol errors", async () => {
@@ -231,7 +244,7 @@ describe("bundled jobnest-mcp.mjs E2E over stdio", () => {
       child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }) + "\n");
 
       const listResp = await rpc(2, "tools/list");
-      expect((listResp.result as { tools: unknown[] }).tools).toHaveLength(9);
+      expect((listResp.result as { tools: unknown[] }).tools).toHaveLength(22);
 
       const profiles = await callTool(3, "list_profiles", {});
       expect(profiles).toEqual({ profiles: ["work"], defaultProfile: null });

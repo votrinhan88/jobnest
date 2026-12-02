@@ -27,9 +27,7 @@ export interface ForkGraph {
   rows: number;
 }
 
-// One tree: a row for each resume, newest first, and a fork always sits above its parent. A fork continues
-// its parent's lane when it is the first fork met from the top. Later forks of the same parent get a lane
-// of their own and join the parent's lane at the parent's row, which then frees the lane.
+// Keep the most recently updated branch on the root's leftmost lane so it reads as one straight line.
 function layoutTree(items: GraphInput[]): ForkGraph {
   const byTag = new Map(items.map((item) => [item.tag, item]));
   const parentOf = (item: GraphInput): GraphInput | undefined => {
@@ -57,44 +55,59 @@ function layoutTree(items: GraphInput[]): ForkGraph {
   }
 
   const rowOf = new Map(order.map((item, row) => [item.tag, row]));
-  const active = new Set<number>();
-  const reserved = new Map<string, number>();
-  const merging = new Map<string, number[]>();
-  const nodes: GraphNode[] = [];
-  const parents = new Map<string, string>();
-  let lanes = 0;
-
-  order.forEach((item, row) => {
-    let lane = reserved.get(item.tag);
-    if (lane === undefined) {
-      lane = 0;
-      while (active.has(lane)) lane++;
-    }
-    active.add(lane);
-    lanes = Math.max(lanes, lane + 1);
-    for (const ended of merging.get(item.tag) ?? []) active.delete(ended);
-    nodes.push({ tag: item.tag, row, lane });
-
+  const children = order.map((): number[] => []);
+  const parentRows = order.map((item, row) => {
     const parent = parentOf(item);
-    if (parent && rowOf.get(parent.tag)! > row) {
-      parents.set(item.tag, parent.tag);
-      if (!reserved.has(parent.tag)) reserved.set(parent.tag, lane);
-      else merging.set(parent.tag, [...(merging.get(parent.tag) ?? []), lane]);
-    } else {
-      active.delete(lane);
-    }
+    const parentRow = parent && rowOf.get(parent.tag);
+    if (parentRow === undefined || parentRow <= row) return undefined;
+    children[parentRow].push(row);
+    return parentRow;
   });
 
-  const laneOf = new Map(nodes.map((n) => [n.tag, n]));
-  const edges: GraphEdge[] = [];
-  for (const [from, to] of parents) {
-    const a = laneOf.get(from)!;
-    const b = laneOf.get(to)!;
-    edges.push({ from, to, fromRow: a.row, fromLane: a.lane, toRow: b.row, toLane: b.lane });
-  }
-  edges.sort((x, y) => x.fromRow - y.fromRow);
+  const latest = order.map((item) => item.importedAt);
+  const chainTop = order.map((_, row) => row);
+  children.forEach((forks, row) => {
+    forks.sort((a, b) => latest[b].localeCompare(latest[a]) || a - b);
+    const first = forks[0];
+    if (first === undefined) return;
+    if (latest[first].localeCompare(latest[row]) > 0) latest[row] = latest[first];
+    chainTop[row] = chainTop[first];
+  });
 
-  return { nodes, edges, lanes, rows: order.length };
+  const nodes = new Array<GraphNode>(order.length);
+  const laneIntervals: { top: number; bottom: number }[][] = [];
+  const place = (row: number, lane: number) => {
+    nodes[row] = { tag: order[row].tag, row, lane };
+  };
+  for (let row = order.length - 1; row >= 0; row--) {
+    if (parentRows[row] === undefined) {
+      place(row, 0);
+      (laneIntervals[0] ??= []).push({ top: chainTop[row], bottom: row });
+    }
+    const [first, ...sideForks] = children[row];
+    if (first === undefined) continue;
+    place(first, nodes[row].lane);
+    for (const fork of sideForks) {
+      // Reserve the whole straight chain so a later fork cannot force a bend in it.
+      const top = chainTop[fork];
+      let lane = 0;
+      while (laneIntervals[lane]?.some((interval) => interval.top <= row && interval.bottom >= top)) {
+        lane++;
+      }
+      (laneIntervals[lane] ??= []).push({ top, bottom: row });
+      place(fork, lane);
+    }
+  }
+
+  const edges: GraphEdge[] = [];
+  parentRows.forEach((parentRow, row) => {
+    if (parentRow === undefined) return;
+    const a = nodes[row];
+    const b = nodes[parentRow];
+    edges.push({ from: a.tag, to: b.tag, fromRow: a.row, fromLane: a.lane, toRow: b.row, toLane: b.lane });
+  });
+
+  return { nodes, edges, lanes: laneIntervals.length, rows: order.length };
 }
 
 // A resume has at most one parent, so the resumes form separate trees. Each tree is one block of rows

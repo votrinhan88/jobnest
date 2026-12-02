@@ -1,3 +1,4 @@
+import { vi } from "vitest";
 import fs from "fs/promises";
 import os from "os";
 import path from "path";
@@ -115,4 +116,10 @@ export function pdfWithLines(lines: PdfTextLine[]): Uint8Array<ArrayBuffer> {
   for (const offset of offsets) body += `${String(offset).padStart(10, "0")} 00000 n \n`;
   body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return new TextEncoder().encode(body);
+}
+
+export function immediateTimers() {
+  const realSetTimeout = globalThis.setTimeout;
+  return vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void) =>
+    realSetTimeout(fn, 0)) as unknown as typeof setTimeout);
 }

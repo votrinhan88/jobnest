@@ -6,7 +6,9 @@
 
 **Job boards come and go. Your search history should not.**
 
-JobNest is a local-first job-search workspace. Scrape LinkedIn, Indeed, ZipRecruiter and Glassdoor into one deduplicated list, review jobs, track applications, and manage resumes on your machine.
+JobNest is a local-first job-search workspace. Scrape LinkedIn, Indeed, ZipRecruiter and Glassdoor into one deduplicated list, review jobs, track applications, and manage resumes and cover letters on your machine.
+
+Job review ranks resumes by keyword match. Agent-assisted resume tailoring is available through the MCP workspace tools.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](#license)
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org)
@@ -90,7 +92,7 @@ uv run python -m jobnest.jobs.query --save_path data/myprofile/jobs.csv --query 
 uv run python -m jobnest.jobs.query --save_path data/myprofile/jobs.csv --status applied --json
 ```
 
-The same filters are available as one read-only MCP tool, `search_jobs`. The full workspace (jobs, statuses, resumes) is served by the Node MCP server: run `cd web && pnpm mcp:build`, then point your client at `node web/dist/jobnest-mcp.mjs`.
+The Python MCP server offers the same filters through `search_jobs`. From the repository root, run `pnpm --dir web mcp:build` to bundle the workspace server. Configure your client to run Node with the absolute path to `web/dist/jobnest-mcp.mjs`. Agents can add jobs, start and monitor scrapes, rank resumes, attach and export documents, and list applications. See the [full MCP tool list](docs/spec/agents.md#node-mcp-server).
 
 Python-only server:
 
@@ -107,20 +109,7 @@ Python-only server:
 
 ## Development
 
-```bash
-uv run python scripts/dev.py check   # ruff, mypy, pytest, tsc, eslint, vitest, build
-uv run python scripts/dev.py quick   # ruff, pytest, tsc, affected vitest only
-```
-
-Tests use no network and never touch your real `data/` folder. GitHub Actions runs everything plus gitleaks on every push and pull request to `main`. See [CONTRIBUTING.md](CONTRIBUTING.md).
-
-## Project layout
-
-- [`src/jobnest/`](src/jobnest/README.md): The Python engine (scrape, jobs, storage, MCP agent). `main.py` and `mcp_server.py` launch it.
-- [`web/`](web/README.md): The Next.js web app
-- [`schema/jobs.json`](schema/jobs.json): CSV column schema shared by the Python writer and the web reader
-- [`docs/`](docs/SPEC.md): Spec and design decisions
-- `data/`: Your profile data. Git ignores this folder.
+Setup and checks: [CONTRIBUTING.md](CONTRIBUTING.md). Layout, contracts and design: [docs/SPEC.md](docs/SPEC.md). Your profile data lives in `data/`, which Git ignores.
 
 ## Contributing
 

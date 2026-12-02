@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ResumeFit } from "@/shared/ui/resume-fit";
-import userEvent from "@testing-library/user-event";
+
 import ResumePage from "@/app/resume/page";
 import { ResumeGraph } from "@/features/resumes/ui/resume-graph";
 import { OutdatedDot } from "@/features/resumes/ui/outdated-dot";
@@ -10,13 +10,14 @@ import { PAGE_BREAK } from "@/shared/lib/resumes/preview";
 import { ToastProvider } from "@/shared/ui/toast";
 import { ResumeViewer } from "@/shared/ui/resume-viewer";
 import { FitReport } from "@/features/jobs/ui/fit-report";
+import { setupUserEvent, userEvent } from "@/tests/user-event";
 
 describe("resume-fit", () => {
   const json = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body });
 
 
   const ranking = [
-    { tag: "backend", score: 62, matched: ["python", "sql"], missing: ["docker"] },
+    { tag: "backend", score: 62, matched: ["python", "sql"], missing: ["docker", "aws", "linux", "redis", "kafka", "nginx"] },
     { tag: "frontend", score: 20, matched: ["css"], missing: ["python"] },
   ];
 
@@ -46,13 +47,23 @@ describe("resume-fit", () => {
   describe("ResumeFit drawer summary", () => {
     it("shows the best tag with its score", async () => {
       render(<ResumeFit jobId="job-1" />);
-      expect(await screen.findByText(/best tag: backend/i)).toHaveTextContent("62%");
+      expect(await screen.findByText(/best tag: backend/i)).toBeInTheDocument();
+      expect(screen.getByRole("progressbar", { name: "Resume fit" })).toHaveValue(62);
+      expect(screen.getByText("62%")).toBeInTheDocument();
+    });
+
+    it("shows up to five missing keywords from the best tag", async () => {
+      render(<ResumeFit jobId="job-1" />);
+      const missing = await screen.findByRole("list", { name: "Missing keywords" });
+      expect(within(missing).getAllByRole("listitem").map((item) => item.textContent))
+        .toEqual(["docker", "aws", "linux", "redis", "kafka"]);
     });
 
     it("links to the review page of the job", async () => {
       render(<ResumeFit jobId="job-1" />);
-      const link = await screen.findByRole("link", { name: /open resume review/i });
-      expect(link).toHaveAttribute("href", "/jobs/job-1/review");
+      const review = await screen.findByRole("button", { name: /open resume review/i });
+      expect(review).toHaveClass("btn");
+      expect(review.closest("form")).toHaveAttribute("action", "/jobs/job-1/review");
     });
 
     it("makes no analysis request in the drawer", async () => {
@@ -65,7 +76,7 @@ describe("resume-fit", () => {
       routes["/api/jobs/job-1/match"] = () => json(200, { hasDescription: false, ranking: [] });
       render(<ResumeFit jobId="job-1" />);
       expect(await screen.findByText(/no description/i)).toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: /open resume review/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /open resume review/i })).not.toBeInTheDocument();
     });
 
     it("points to the Resume page when there are no resumes", async () => {
@@ -130,11 +141,12 @@ describe("resume-graph-page", () => {
 
 
   describe("Resume fork graph view", () => {
-    it("shows only the graph view", async () => {
+    it("shows the graph as a column in the only library table", async () => {
       render(<ResumePage />);
-      const graph = await screen.findByRole("group", { name: "Resume forks" });
-      expect(within(graph).getAllByRole("button")).toHaveLength(3);
-      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      const table = await screen.findByRole("table", { name: "Resume forks" });
+      expect(screen.getAllByRole("table")).toHaveLength(1);
+      expect(within(table).getByRole("columnheader", { name: "Graph" })).toBeInTheDocument();
+      expect(within(table).getAllByRole("row")).toHaveLength(4);
       expect(screen.queryByRole("group", { name: "View" })).not.toBeInTheDocument();
     });
 
@@ -159,9 +171,18 @@ describe("resume-graph-view", () => {
   describe("ResumeGraph", () => {
     it("shows one row for each resume, newest first, and one edge for each fork", () => {
       const { container } = render(<ResumeGraph items={items} selectedTag="base" onSelect={() => {}} />);
-      expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["other", "base-ml", "base"]);
+      const rows = within(screen.getByRole("table", { name: "Resume forks" })).getAllByRole("row").slice(1);
+      expect(rows.map((row) => within(row).getByRole("button").getAttribute("aria-label"))).toEqual(["other", "base-ml", "base"]);
       expect(container.querySelectorAll("[data-graph-edge]")).toHaveLength(1);
       expect(container.querySelectorAll("[data-graph-dot]")).toHaveLength(3);
+    });
+
+    it("keeps the selected graph node aligned when sorting through the mobile control", async () => {
+      const { container } = render(<ResumeGraph items={items} selectedTag="base" onSelect={() => {}} />);
+      await userEvent.selectOptions(screen.getByRole("combobox", { name: "Sort by" }), "tag:asc");
+      const [, first] = within(screen.getByRole("table", { name: "Resume forks" })).getAllByRole("row");
+      expect(within(first).getByRole("button", { name: "base" })).toHaveAttribute("aria-current", "true");
+      expect(container.querySelector(".resume-graph-dot--selected")).toHaveAttribute("cy", "17");
     });
 
     it("keeps the graph column wide enough for its header when every resume is a root", () => {
@@ -170,13 +191,13 @@ describe("resume-graph-view", () => {
         { tag: "engineer", importedAt: "2026-11-02T00:00:00Z", version: 1 },
       ];
       const { container } = render(<ResumeGraph items={roots} selectedTag="base" onSelect={() => {}} />);
-      const width = parseFloat((container.firstElementChild as HTMLElement).style.getPropertyValue("--graph-width"));
+      const width = Number(container.querySelector("svg.resume-graph-lanes")?.getAttribute("width"));
       expect(width).toBeGreaterThanOrEqual(56);
     });
 
     it("shows the import date and the version in each row", () => {
       render(<ResumeGraph items={items} selectedTag="base" onSelect={() => {}} />);
-      const row = screen.getByRole("button", { name: "base-ml" });
+      const row = screen.getByRole("button", { name: "base-ml" }).closest('[role="row"]');
       expect(row).toHaveTextContent("2 Nov");
       expect(row).toHaveTextContent("v3");
     });
@@ -199,7 +220,7 @@ describe("resume-graph-view", () => {
 
     it("selects a resume by click and by keyboard", async () => {
       const onSelect = vi.fn();
-      const user = userEvent.setup();
+      const user = setupUserEvent();
       render(<ResumeGraph items={items} selectedTag="base" onSelect={onSelect} />);
       await user.click(screen.getByRole("button", { name: "other" }));
       expect(onSelect).toHaveBeenLastCalledWith("other");
@@ -289,7 +310,7 @@ describe("resume-sheet", () => {
       render(<ResumeSheet text={TEXT} />);
       const heading = screen.getByRole("heading", { level: 3 });
       expect(within(heading).getByText("Deakin University")).toBeInTheDocument();
-      expect(within(heading).getByText("July 2023 – July 2025")).toHaveClass("resume-row-end");
+      expect(within(heading).getByText("July 2023 – July 2025")).toHaveClass("document-line-end");
     });
 
     it("shows bold and italic spans as strong and em text", () => {
@@ -305,7 +326,7 @@ describe("resume-sheet", () => {
 
     it("splits a plain line on the separator too", () => {
       render(<ResumeSheet text={"Deakin :: 2022"} />);
-      expect(screen.getByText("2022")).toHaveClass("resume-row-end");
+      expect(screen.getByText("2022")).toHaveClass("document-line-end");
     });
 
     it("shows a link as a real anchor that opens in a new tab", () => {
@@ -378,7 +399,6 @@ describe("resume-url", () => {
       "GET /api/resumes/trash": () => json(200, { entries: [] }),
       "GET /api/resumes/alpha": () => json(200, { meta: meta("alpha"), text: "Alpha text" }),
       "GET /api/resumes/beta": () => json(200, { meta: meta("beta"), text: "Beta text" }),
-      "GET /api/resume-convert": () => json(200, { available: false }),
     };
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       const handler = routes[`${init?.method ?? "GET"} ${url}`];
@@ -405,6 +425,65 @@ describe("resume-url", () => {
         <ResumePage />
       </ToastProvider>
     );
+
+  describe("Resume Export", () => {
+    it("disables Export while loading and prints the text shown in the home view", async () => {
+      let complete!: (value: ReturnType<typeof json>) => void;
+      fetchMock.mockImplementation((url: string, init?: RequestInit) =>
+        url === "/api/resumes/alpha"
+          ? new Promise((resolve) => { complete = resolve; })
+          : Promise.resolve(routes[`${init?.method ?? "GET"} ${url}`]?.()));
+      const print = vi.fn();
+      vi.stubGlobal("print", print);
+      renderPage();
+      const exportButton = await within(detail()).findByRole("button", { name: "Export" });
+      expect(exportButton).toBeDisabled();
+      expect(detail().querySelector(".resume-detail-head > .resume-actions")?.firstElementChild).toBe(exportButton);
+      complete(json(200, { meta: meta("alpha"), text: "Alpha text" }));
+      expect(await screen.findByLabelText("Resume preview")).toHaveTextContent("Alpha text");
+      expect(exportButton).toBeEnabled();
+      fireEvent.click(exportButton);
+      expect(print).toHaveBeenCalledOnce();
+    });
+
+    it("shows exactly one Export in the edit header and prints the draft preview", async () => {
+      window.history.replaceState(null, "", "/resume?tag=alpha&mode=edit");
+      const print = vi.fn();
+      vi.stubGlobal("print", print);
+      renderPage();
+      const editor = await screen.findByRole("textbox", { name: "Resume text editor" });
+      fireEvent.change(editor, { target: { value: "Draft preview" } });
+      const buttons = screen.getAllByRole("button", { name: "Export" });
+      expect(buttons).toHaveLength(1);
+      expect(detail().querySelector(".resume-detail-head > .resume-actions")?.firstElementChild).toBe(buttons[0]);
+      expect(screen.getByLabelText("Resume preview")).toHaveTextContent("Draft preview");
+      fireEvent.click(buttons[0]);
+      expect(print).toHaveBeenCalledOnce();
+    });
+
+    it.each(["prints the frame", "opens the file"])("%s for a PDF import", async (behavior) => {
+      routes["GET /api/resumes"] = () => json(200, { resumes: [meta("alpha", { ext: "pdf" })] });
+      const open = vi.fn();
+      const focus = vi.fn();
+      const print = vi.fn();
+      vi.stubGlobal("open", open);
+      renderPage();
+      const frame = await screen.findByTitle("Resume viewer");
+      const exportButton = screen.getByRole("button", { name: "Export" });
+      expect(exportButton).toBeDisabled();
+      Object.defineProperty(frame, "contentWindow", { value: behavior === "prints the frame" ? { focus, print } : null });
+      fireEvent.load(frame);
+      expect(exportButton).toBeEnabled();
+      fireEvent.click(exportButton);
+      if (behavior === "prints the frame") {
+        expect(focus).toHaveBeenCalledBefore(print);
+        expect(print).toHaveBeenCalledOnce();
+        expect(open).not.toHaveBeenCalled();
+      } else {
+        expect(open).toHaveBeenCalledWith("/api/resumes/alpha/file", "_blank", "noopener");
+      }
+    });
+  });
 
 
   describe("resume URL per tag", () => {
@@ -527,40 +606,16 @@ describe("fit-report", () => {
   ];
 
 
-  const saved = {
-    model: "claude-haiku-5-5",
-    created_at: "2026-11-02T10:00:00.000Z",
-    tag: "backend",
-    resume_version: 2,
-    resume_hash: "h",
-    job_hash: "j",
-    analysis: {
-      score: 64,
-      summary: "Decent fit for the role.",
-      strengths: ["Strong Python"],
-      requirements: [
-        { requirement: "Python", evidence: "Python engineer", verdict: "strong", reasoning: "Named directly." },
-        { requirement: "Team leadership", evidence: "", verdict: "missing", reasoning: "No leadership shown." },
-      ],
-      gaps: [{ gap: "No Docker", fix: "Add Docker to the Skills line." }],
-      rewrites: [{ original: "Built ETL jobs.", suggested: "Built and ran ETL jobs for daily reports." }],
-    },
-  };
-
-
   let routes: Record<string, (init?: RequestInit) => ReturnType<typeof json>>;
 
   const fetchMock = vi.fn();
 
-  const writeText = vi.fn().mockResolvedValue(undefined);
 
 
   beforeEach(() => {
     vi.clearAllMocks();
     routes = {
       "GET /api/jobs/job-1/match": () => json(200, { hasDescription: true, ranking }),
-      "GET /api/jobs/job-1/analysis?tag=backend": () =>
-        json(200, { available: true, sendChars: 4321, saved: null, stale: false }),
       "GET /api/jobs/job-1/submitted": () => json(200, { submitted: null, changed: false }),
     };
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
@@ -570,7 +625,6 @@ describe("fit-report", () => {
       return handler(init);
     });
     vi.stubGlobal("fetch", fetchMock);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   });
 
 
@@ -602,134 +656,6 @@ describe("fit-report", () => {
       expect(await screen.findByRole("alert")).toBeInTheDocument();
     });
 
-    it("reloads the analysis for another tag", async () => {
-      routes["GET /api/jobs/job-1/analysis?tag=frontend"] = () =>
-        json(200, { available: true, sendChars: 3000, saved: { ...saved, tag: "frontend" }, stale: false });
-      const { rerender } = render(<FitReport jobId="job-1" tag="backend" />);
-      await screen.findByRole("button", { name: "Analyse fit" });
-      rerender(<FitReport jobId="job-1" tag="frontend" />);
-      expect(await screen.findByText("Decent fit for the role.")).toBeInTheDocument();
-      expect(screen.getByText(/matched:/i)).toHaveTextContent("css");
-    });
-  });
-
-
-  describe("FitReport analysis", () => {
-    it("hides the button and names the variable when no key is set", async () => {
-      routes["GET /api/jobs/job-1/analysis?tag=backend"] = () =>
-        json(200, { available: false, sendChars: 4321, saved: null, stale: false });
-      render(<FitReport jobId="job-1" tag="backend" />);
-      expect(await screen.findByText(/ANTHROPIC_API_KEY/)).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /analyse fit/i })).not.toBeInTheDocument();
-    });
-
-    it("asks for a confirmation with the size before it calls the API, and Cancel sends nothing", async () => {
-      render(<FitReport jobId="job-1" tag="backend" />);
-      await userEvent.click(await screen.findByRole("button", { name: "Analyse fit" }));
-      expect(screen.getByText(/send resume and job text to the model/i)).toHaveTextContent("4321");
-      await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-      expect(screen.queryByText(/send resume and job text/i)).not.toBeInTheDocument();
-      expect(calls("POST /api/jobs/job-1/analysis")).toHaveLength(0);
-    });
-
-    it("sends the tag and shows the full result", async () => {
-      routes["POST /api/jobs/job-1/analysis"] = () => json(200, saved);
-      render(<FitReport jobId="job-1" tag="backend" />);
-      await userEvent.click(await screen.findByRole("button", { name: "Analyse fit" }));
-      await userEvent.click(screen.getByRole("button", { name: "Send" }));
-      expect(await screen.findByText("Decent fit for the role.")).toBeInTheDocument();
-      expect(JSON.parse(calls("POST /api/jobs/job-1/analysis")[0][1].body)).toEqual({ tag: "backend" });
-      expect(screen.getByText(/fit score/i)).toHaveTextContent("64");
-      expect(screen.getByText("Strong Python")).toBeInTheDocument();
-      const gaps = screen.getByRole("list", { name: /gaps/i });
-      expect(within(gaps).getByText(/no docker/i)).toBeInTheDocument();
-      expect(within(gaps).getByText(/add docker to the skills line/i)).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Re-run analysis" })).toBeInTheDocument();
-    });
-
-    it("shows each requirement with its evidence, verdict and reasoning", async () => {
-      routes["GET /api/jobs/job-1/analysis?tag=backend"] = () =>
-        json(200, { available: true, sendChars: 1, saved, stale: false });
-      render(<FitReport jobId="job-1" tag="backend" />);
-      const table = await screen.findByRole("table", { name: /requirements/i });
-      const rows = within(table).getAllByRole("row");
-      expect(rows).toHaveLength(3);
-      expect(rows[1]).toHaveTextContent("Python");
-      expect(rows[1]).toHaveTextContent("Python engineer");
-      expect(rows[1]).toHaveTextContent(/strong/i);
-      expect(rows[1]).toHaveTextContent("Named directly.");
-      expect(rows[2]).toHaveTextContent("Team leadership");
-      expect(rows[2]).toHaveTextContent(/missing/i);
-    });
-
-    it("shows suggested wording and copies it", async () => {
-      routes["GET /api/jobs/job-1/analysis?tag=backend"] = () =>
-        json(200, { available: true, sendChars: 1, saved, stale: false });
-      render(<FitReport jobId="job-1" tag="backend" />);
-      const list = await screen.findByRole("list", { name: /suggested wording/i });
-      expect(within(list).getByText("Built ETL jobs.")).toBeInTheDocument();
-      expect(within(list).getByText("Built and ran ETL jobs for daily reports.")).toBeInTheDocument();
-      await userEvent.click(within(list).getByRole("button", { name: /copy/i }));
-      expect(writeText).toHaveBeenCalledWith("Built and ran ETL jobs for daily reports.");
-      expect(await within(list).findByText("Copied")).toBeInTheDocument();
-    });
-
-    it("applies a suggested line to the resume and tells the page", async () => {
-      routes["GET /api/jobs/job-1/analysis?tag=backend"] = () =>
-        json(200, { available: true, sendChars: 1, saved, stale: false });
-      routes["POST /api/resumes/backend/apply"] = () => json(200, { version: 3 });
-      const onApplied = vi.fn();
-      render(<FitReport jobId="job-1" tag="backend" onApplied={onApplied} />);
-      const list = await screen.findByRole("list", { name: /suggested wording/i });
-      await userEvent.click(within(list).getByRole("button", { name: /apply/i }));
-
-      expect(await within(list).findByText("Applied")).toBeInTheDocument();
-      const [, init] = calls("POST /api/resumes/backend/apply")[0];
-      expect(JSON.parse(init.body)).toEqual({
-        original: "Built ETL jobs.",
-        suggested: "Built and ran ETL jobs for daily reports.",
-      });
-      expect(onApplied).toHaveBeenCalled();
-    });
-
-    it("shows why a suggestion could not be applied", async () => {
-      routes["GET /api/jobs/job-1/analysis?tag=backend"] = () =>
-        json(200, { available: true, sendChars: 1, saved, stale: false });
-      routes["POST /api/resumes/backend/apply"] = () => json(409, { error: "The original line is not in the resume now." });
-      const onApplied = vi.fn();
-      render(<FitReport jobId="job-1" tag="backend" onApplied={onApplied} />);
-      const list = await screen.findByRole("list", { name: /suggested wording/i });
-      await userEvent.click(within(list).getByRole("button", { name: /apply/i }));
-
-      expect(await within(list).findByRole("alert")).toHaveTextContent("not in the resume now");
-      expect(onApplied).not.toHaveBeenCalled();
-    });
-
-    it("warns when a saved analysis is out of date", async () => {
-      routes["GET /api/jobs/job-1/analysis?tag=backend"] = () =>
-        json(200, { available: true, sendChars: 1, saved, stale: true });
-      render(<FitReport jobId="job-1" tag="backend" />);
-      expect(await screen.findByRole("status")).toHaveTextContent(/out of date/i);
-      expect(screen.getByRole("button", { name: "Re-run analysis" })).toBeInTheDocument();
-    });
-
-    it("shows no out-of-date warning for a fresh result and shows the resume version", async () => {
-      routes["GET /api/jobs/job-1/analysis?tag=backend"] = () =>
-        json(200, { available: true, sendChars: 1, saved, stale: false });
-      render(<FitReport jobId="job-1" tag="backend" />);
-      await screen.findByText("Decent fit for the role.");
-      expect(screen.queryByText(/out of date/i)).not.toBeInTheDocument();
-      expect(screen.getByText(/claude-haiku-5-5/)).toHaveTextContent(/version 2/i);
-    });
-
-    it("shows the error and keeps the button when the API call fails", async () => {
-      routes["POST /api/jobs/job-1/analysis"] = () => json(502, { error: "invalid x-api-key" });
-      render(<FitReport jobId="job-1" tag="backend" />);
-      await userEvent.click(await screen.findByRole("button", { name: "Analyse fit" }));
-      await userEvent.click(screen.getByRole("button", { name: "Send" }));
-      expect(await screen.findByRole("alert")).toHaveTextContent("invalid x-api-key");
-      await waitFor(() => expect(screen.getByRole("button", { name: "Analyse fit" })).toBeEnabled());
-    });
   });
 
 
@@ -790,51 +716,20 @@ describe("fit-report-ui", () => {
   const manyMatched = Array.from({ length: 15 }, (_, i) => `term-${i + 1}`);
 
 
-  const saved = {
-    model: "claude-haiku-5-5",
-    created_at: "2026-11-02T10:00:00.000Z",
-    tag: "backend",
-    resume_version: 2,
-    resume_hash: "h",
-    job_hash: "j",
-    analysis: {
-      score: 64,
-      summary: "Decent fit for the role.",
-      strengths: ["Strong Python"],
-      requirements: [
-        { requirement: "Python", evidence: "Python engineer", verdict: "strong", reasoning: "Named directly." },
-        { requirement: "Team leadership", evidence: "", verdict: "missing", reasoning: "No leadership shown." },
-      ],
-      gaps: [
-        { gap: "No Docker", fix: "Add Docker to the Skills line." },
-        { gap: "No Kubernetes", fix: "Add Kubernetes if used." },
-      ],
-      rewrites: [
-        { original: "Built ETL jobs.", suggested: "Built and ran ETL jobs for daily reports." },
-        { original: "Wrote APIs.", suggested: "Built and maintained REST APIs." },
-      ],
-    },
-  };
-
-
   let routes: Record<string, (init?: RequestInit) => ReturnType<typeof json> | Promise<ReturnType<typeof json>>>;
 
   const fetchMock = vi.fn();
 
-  const writeText = vi.fn();
 
 
   beforeEach(() => {
     vi.clearAllMocks();
-    writeText.mockResolvedValue(undefined);
     routes = {
       "GET /api/jobs/job-1/match": () =>
         json(200, {
           hasDescription: true,
           ranking: [{ tag: "backend", score: 62, matched: manyMatched, missing: ["docker"] }],
         }),
-      "GET /api/jobs/job-1/analysis?tag=backend": () =>
-        json(200, { available: true, sendChars: 4321, saved, stale: false }),
       "GET /api/jobs/job-1/submitted": () => json(200, { submitted: null, changed: false }),
     };
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
@@ -844,7 +739,6 @@ describe("fit-report-ui", () => {
       return handler(init);
     });
     vi.stubGlobal("fetch", fetchMock);
-    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   });
 
 
@@ -880,49 +774,15 @@ describe("fit-report-ui", () => {
       expect(screen.getByRole("button", { name: /show less/i })).toBeInTheDocument();
     });
 
-    it("shows the API-aligned unavailable message when no key or local endpoint is set", async () => {
-      routes["GET /api/jobs/job-1/analysis?tag=backend"] = () =>
-        json(200, { available: false, sendChars: 100, saved: null, stale: false });
+    it("shows only Keyword match and Submitted without requesting an analysis", async () => {
       render(<FitReport jobId="job-1" tag="backend" />);
-      expect(await screen.findByText("Set ANTHROPIC_API_KEY or LLM_BASE_URL.")).toBeInTheDocument();
-    });
-
-    it("uses h2 for panel sections and h3 for result subsections with no h4 headings", async () => {
-      const { container } = render(<FitReport jobId="job-1" tag="backend" />);
-      await screen.findByText("Decent fit for the role.");
-
+      await screen.findByRole("progressbar", { name: "Keyword match" });
       const h2s = screen.getAllByRole("heading", { level: 2 }).map((el) => el.textContent);
-      expect(h2s.some((t) => t?.includes("Keyword match"))).toBe(true);
-      expect(h2s).toContain("AI analysis");
-      expect(h2s).toContain("Submitted");
-
-      const h3s = screen.getAllByRole("heading", { level: 3 }).map((el) => el.textContent);
-      expect(h3s).toEqual(["Strengths", "Requirements", "Gaps", "Suggested wording"]);
-      expect(container.querySelectorAll("h4")).toHaveLength(0);
-    });
-
-    it("renders score/100 badge, verdict counts, data-labels on table cells, and hides empty Strengths", async () => {
-      routes["GET /api/jobs/job-1/analysis?tag=backend"] = () =>
-        json(200, {
-          available: true,
-          sendChars: 100,
-          saved: { ...saved, analysis: { ...saved.analysis, strengths: [] } },
-          stale: false,
-        });
-
-      render(<FitReport jobId="job-1" tag="backend" />);
-      await screen.findByText("Decent fit for the role.");
-
-      expect(screen.getByText("64/100")).toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "Strengths" })).not.toBeInTheDocument();
-      expect(screen.getByText(/1 strong.*1 missing/)).toBeInTheDocument();
-
-      const table = screen.getByRole("table", { name: /requirements/i });
-      const cells = within(table).getAllByRole("cell");
-      expect(cells[0]).toHaveAttribute("data-label", "Requirement");
-      expect(cells[1]).toHaveAttribute("data-label", "Evidence");
-      expect(cells[2]).toHaveAttribute("data-label", "Verdict");
-      expect(cells[3]).toHaveAttribute("data-label", "Reasoning");
+      expect(h2s).toEqual(["Keyword match 62%", "Submitted"]);
+      expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+        "/api/jobs/job-1/match",
+        "/api/jobs/job-1/submitted",
+      ]);
     });
 
     it("disables Submitted checkbox during PUT, shows v<version> when locked, and shows error on GET failure", async () => {
@@ -945,53 +805,10 @@ describe("fit-report-ui", () => {
 
       routes["GET /api/jobs/job-2/submitted"] = () => json(500, { error: "fail" });
       routes["GET /api/jobs/job-2/match"] = () => json(200, { hasDescription: false, ranking: [] });
-      routes["GET /api/jobs/job-2/analysis?tag=backend"] = () =>
-        json(200, { available: true, sendChars: 100, saved: null, stale: false });
 
       rerender(<FitReport jobId="job-2" tag="backend" />);
       expect(await screen.findByRole("alert")).toHaveTextContent(/could not load the submitted record/i);
       expect(screen.queryByRole("checkbox", { name: "Submitted with this resume" })).not.toBeInTheDocument();
-    });
-
-    it("uses distinct accessible names on Copy/Apply, updates buttons in place, shows clipboard error, and resets on key change", async () => {
-      let resolveApply!: (v: ReturnType<typeof json>) => void;
-      routes["POST /api/resumes/backend/apply"] = () =>
-        new Promise((res) => {
-          resolveApply = res;
-        });
-      routes["GET /api/jobs/job-1/analysis?tag=frontend"] = () =>
-        json(200, {
-          available: true,
-          sendChars: 100,
-          saved: { ...saved, tag: "frontend", created_at: "2026-11-03T10:00:00.000Z" },
-          stale: false,
-        });
-
-      const { rerender } = render(<FitReport jobId="job-1" tag="backend" />);
-      const list = await screen.findByRole("list", { name: /suggested wording/i });
-
-      const copyBtn2 = within(list).getByRole("button", { name: "Copy suggestion 2" });
-      await userEvent.click(copyBtn2);
-      expect(copyBtn2).toHaveTextContent("Copied");
-      expect(within(list).getAllByText("Copied")).toHaveLength(1);
-
-      writeText.mockRejectedValueOnce(new Error("denied"));
-      const copyBtn1 = within(list).getByRole("button", { name: "Copy suggestion 1" });
-      await userEvent.click(copyBtn1);
-      expect(await within(list).findByRole("alert")).toHaveTextContent(/could not copy/i);
-
-      const applyBtn1 = within(list).getByRole("button", { name: "Apply suggestion 1" });
-      await userEvent.click(applyBtn1);
-      expect(applyBtn1).toBeDisabled();
-
-      resolveApply(json(200, { version: 3 }));
-      await waitFor(() => expect(applyBtn1).toHaveTextContent("Applied"));
-      expect(applyBtn1).toBeDisabled();
-
-      rerender(<FitReport jobId="job-1" tag="frontend" />);
-      const nextList = await screen.findByRole("list", { name: /suggested wording/i });
-      expect(within(nextList).getByRole("button", { name: "Apply suggestion 1" })).toHaveTextContent("Apply");
-      expect(within(nextList).getByRole("button", { name: "Copy suggestion 2" })).toHaveTextContent("Copy");
     });
   });
 });

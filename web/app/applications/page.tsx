@@ -198,7 +198,14 @@ export default function ApplicationsPage() {
           }}>Retry</button>
         </div>
       ) : log ? (
-        <GanttView data={buildGanttRows(log.entries, tracked, log.now)} now={log.now} />
+        <GanttView
+          data={buildGanttRows(log.entries, tracked, log.now)}
+          now={log.now}
+          onOpen={(jobId, opener) => {
+            const job = tracked.find((candidate) => candidate.job_id === jobId);
+            if (job) openJob(job, opener);
+          }}
+        />
       ) : (
         <p className="loading-row">Loading…</p>
       )}

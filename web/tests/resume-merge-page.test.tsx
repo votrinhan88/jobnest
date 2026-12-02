@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+
 import { buildMergeTemplate } from "@/shared/lib/resumes/merge";
+import { userEvent } from "@/tests/user-event";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({

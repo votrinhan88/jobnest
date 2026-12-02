@@ -17,7 +17,6 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
-      if (url === "/api/resume-convert") return { ok: true, status: 200, json: async () => ({ available: false }) };
       if (url === "/api/profiles") return { ok: true, status: 200, json: async () => ({ active: "alice" }) };
       if (url === "/api/profile-settings?profile=alice") return { ok: true, status: 200, json: async () => ({ autosave: autosaveSetting }) };
       if (init?.method === "PUT") {

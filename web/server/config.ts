@@ -1,7 +1,7 @@
 import "server-only";
 import fs from "fs/promises";
 import { atomicWriteFile, serializeFile } from "./file-ops";
-import { scrapeConfigPath } from "./profile";
+import { scrapeConfigPath } from "./profile-paths";
 import type { ScrapeConfig } from "@/shared/types/config";
 
 export type { ScrapeConfig } from "@/shared/types/config";

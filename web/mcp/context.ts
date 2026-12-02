@@ -14,10 +14,25 @@ export class McpToolError extends Error {
   }
 }
 
+type McpInputType = "string" | "boolean" | "integer" | "null";
+
+export interface McpInputSchema {
+  type: "object";
+  properties: Record<string, {
+    type: McpInputType | McpInputType[];
+    description: string;
+    enum?: string[];
+    minimum?: number;
+    maximum?: number;
+  }>;
+  required?: string[];
+  additionalProperties: boolean;
+}
+
 export interface McpToolDefinition {
   name: string;
   description: string;
-  inputSchema: Record<string, unknown>;
+  inputSchema: McpInputSchema;
   handler: (args: Record<string, unknown>, ctx: McpContext) => Promise<unknown>;
 }
 

@@ -134,6 +134,38 @@ export function submittedPath(profile: string): string {
   return profilePath(profile, "submitted.json");
 }
 
+export function submittedCoverLettersPath(profile: string): string {
+  return coverLetterStoragePath(profilePath(profile, "submitted_cover_letters.json"));
+}
+
+export function coverLetterStoragePath(target: string): string {
+  const stat = fsSync.lstatSync(target, { throwIfNoEntry: false });
+  if (stat?.isSymbolicLink()) throw new Error(`Symbolic link in cover-letter storage: ${target}`);
+  return target;
+}
+
+export function coverLettersDir(profile: string): string {
+  return coverLetterStoragePath(profilePath(profile, "cover-letters"));
+}
+
+export function coverLetterItemDir(profile: string, tag: string): string {
+  if (!isValidTag(tag)) throw new Error(`Invalid cover letter tag: ${JSON.stringify(tag)}`);
+  return coverLetterStoragePath(path.join(coverLettersDir(profile), tag));
+}
+
+export function coverLetterVersionsDir(profile: string, tag: string): string {
+  return coverLetterStoragePath(path.join(coverLetterItemDir(profile, tag), "versions"));
+}
+
+export function coverLetterVersionPath(profile: string, tag: string, version: number): string {
+  if (!Number.isSafeInteger(version) || version < 1) throw new Error("Invalid cover letter version");
+  return coverLetterStoragePath(path.join(coverLetterVersionsDir(profile, tag), `v${version}.md`));
+}
+
+export function coverLetterMutationLockPath(profile: string): string {
+  return coverLetterStoragePath(path.join(coverLettersDir(profile), ".mutation.lock"));
+}
+
 export function profileSettingsPath(profile: string): string {
   return profilePath(profile, "settings.json");
 }
@@ -147,20 +179,6 @@ export function resumeLibraryItemDir(profile: string, tag: string): string {
     throw new Error(`Invalid resume tag: ${JSON.stringify(tag)}`);
   }
   return profilePath(profile, "resume-library", tag);
-}
-
-export function analysisDir(profile: string): string {
-  return profilePath(profile, "analysis");
-}
-
-export function analysisPath(profile: string, jobId: string, tag: string): string {
-  if (!/^[a-zA-Z0-9_-]{1,120}$/.test(jobId)) {
-    throw new Error(`Invalid job id: ${JSON.stringify(jobId)}`);
-  }
-  if (!isValidTag(tag)) {
-    throw new Error(`Invalid resume tag: ${JSON.stringify(tag)}`);
-  }
-  return profilePath(profile, "analysis", `${jobId}--${tag}.json`);
 }
 
 export async function createProfile(name: string): Promise<void> {

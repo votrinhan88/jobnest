@@ -120,9 +120,16 @@ function randomLog(rand: () => number): FlowEntry[] {
   return entries;
 }
 
+const randomLogCache = new Map<string, FlowEntry[][]>();
+
 export function randomLogs(count: number, seed: number): FlowEntry[][] {
+  const key = `${count}:${seed}`;
+  const cached = randomLogCache.get(key);
+  if (cached) return cached;
   const rand = seeded(seed);
-  return Array.from({ length: count }, () => randomLog(rand));
+  const logs = Array.from({ length: count }, () => randomLog(rand));
+  randomLogCache.set(key, logs);
+  return logs;
 }
 
 // One job per forward move, so every possible band exists with a value of one.

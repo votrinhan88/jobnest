@@ -26,15 +26,12 @@ export function parseCliArgs(argv: string[]): CliArgs {
 
 export async function main(argv = process.argv.slice(2)): Promise<void> {
   const parsed = parseCliArgs(argv);
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+  process.env.JOBNEST_REPO_ROOT = root;
   if (parsed.dataDir) {
     process.env.JOBNEST_DATA_DIR = path.resolve(parsed.dataDir);
   } else if (!process.env.JOBNEST_DATA_DIR) {
-    process.env.JOBNEST_DATA_DIR = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      "..",
-      "..",
-      "data"
-    );
+    process.env.JOBNEST_DATA_DIR = path.join(root, "data");
   }
 
   await runStdio(

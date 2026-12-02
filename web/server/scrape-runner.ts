@@ -1,11 +1,12 @@
 import "server-only";
+import { repoRoot } from "@/server/repo-root";
 import { execFile, spawn } from "child_process";
 import { randomUUID } from "crypto";
 import fs from "fs/promises";
 import { openSync, closeSync, writeFileSync, readFileSync, existsSync, unlinkSync, statSync } from "fs";
 import path from "path";
 import { isProcessAlive } from "@/server/file-ops";
-import { dataDir, jobsCsvPath, profileDir, scrapeLogPath } from "@/server/profile";
+import { dataDir, jobsCsvPath, profileDir, scrapeLogPath } from "@/server/profile-paths";
 import { readConfig } from "@/server/config";
 import { addNotification } from "@/server/notifications";
 import {
@@ -15,7 +16,6 @@ import {
   finishListeners,
   isLockHeld,
   isScrapeRunning,
-  REPO_ROOT,
   scrapeCommand,
   type ActiveRun,
   type CancelResult,
@@ -43,20 +43,27 @@ export type StartScrapeResult =
   | { started: false; reason: "already_running" }
   | { started: false; reason: "no_keywords" };
 
+type ScrapeOverrides = Partial<Pick<Awaited<ReturnType<typeof readConfig>>, "job" | "location" | "results_wanted">>;
+
+interface StartScrapeOptions {
+  overrides?: ScrapeOverrides;
+  keepAlive?: boolean;
+}
+
 type FinalStatus = Partial<ScrapeStatus>;
 
-export async function startScrape(profile: string): Promise<StartScrapeResult> {
+export async function startScrape(profile: string, options: StartScrapeOptions = {}): Promise<StartScrapeResult> {
   if (activeProfiles.has(profile) || activeRuns.has(profile)) return { started: false, reason: "already_running" };
   activeProfiles.add(profile);
   try {
-    return await startScrapeClaimed(profile);
+    return await startScrapeClaimed(profile, options);
   } catch (error) {
     activeProfiles.delete(profile);
     throw error;
   }
 }
 
-async function startScrapeClaimed(profile: string): Promise<StartScrapeResult> {
+async function startScrapeClaimed(profile: string, { overrides, keepAlive }: StartScrapeOptions): Promise<StartScrapeResult> {
   const savePath = jobsCsvPath(profile);
   if (isLockHeld(`${savePath}.lock`)) {
     activeProfiles.delete(profile);
@@ -68,7 +75,7 @@ async function startScrapeClaimed(profile: string): Promise<StartScrapeResult> {
     return { started: false, reason: "already_running" };
   }
 
-  const config = await readConfig(profile);
+  const config = { ...await readConfig(profile), ...overrides };
   if (config.job.length === 0) {
     activeProfiles.delete(profile);
     return { started: false, reason: "no_keywords" };
@@ -146,7 +153,7 @@ async function startScrapeClaimed(profile: string): Promise<StartScrapeResult> {
   let child: ReturnType<typeof spawn>;
   try {
     child = spawn(command, commandArgs, {
-      cwd: REPO_ROOT,
+      cwd: repoRoot(),
       detached: true,
       // A detached child gets its own console on Windows, which pops up a command window.
       windowsHide: true,
@@ -219,7 +226,7 @@ async function startScrapeClaimed(profile: string): Promise<StartScrapeResult> {
     activeProfiles.delete(profile);
   }
 
-  child.unref();
+  if (!keepAlive) child.unref();
 
   return { started: true };
 }

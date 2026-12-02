@@ -1,13 +1,14 @@
 import { Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+
 
 vi.mock("@/features/jobs/ui/fit-report", () => ({
   FitReport: ({ jobId, tag }: { jobId: string; tag: string }) => <div data-testid="fit-report">{`${jobId}:${tag}`}</div>,
 }));
 
 import ReviewPage from "@/app/jobs/[jobId]/review/page";
+import { userEvent } from "@/tests/user-event";
 
 const json = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body });
 
@@ -70,29 +71,38 @@ afterEach(() => {
 });
 
 describe("Review page", () => {
-  it("shows the visible job title, company, posting link, and Back to jobs in the header", async () => {
+  it("links the attached cover letter in the header", async () => {
+    routes["/api/jobs/job-1/cover-letter"] = () =>
+      json(200, { submitted: { tag: "uts-ai", version: 2, textHash: "h", at: "t" }, changed: false });
+    renderPage();
+    const link = await screen.findByRole("link", { name: /uts-ai/ });
+    expect(link).toHaveAttribute("href", "/cover-letters/uts-ai");
+    expect(link).toHaveTextContent("v2");
+  });
+
+  it("shows the job title as the posting link, company, and Back to jobs in the header", async () => {
     renderPage();
     const heading = await screen.findByRole("heading", { level: 1, name: /ml engineer/i });
     expect(heading).toHaveTextContent("Acme");
     expect(heading).not.toHaveClass("page-title");
     expect(screen.getByRole("link", { name: /back to jobs/i })).toHaveAttribute("href", "/jobs");
-    const posting = screen.getByRole("link", { name: /view posting/i });
+    const posting = screen.getByRole("link", { name: /ml engineer/i });
     expect(posting).toHaveAttribute("href", "https://example.com/jobs/1");
   });
 
-  it("omits the posting link when job_url is absent", async () => {
+  it("leaves the title unlinked when job_url is absent", async () => {
     routes["/api/jobs/job-1"] = () => json(200, { job_id: "job-1", title: "ML Engineer", company: "Acme" });
     renderPage();
     await screen.findByRole("heading", { level: 1, name: /ml engineer/i });
-    expect(screen.queryByRole("link", { name: /view posting/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /ml engineer/i })).not.toBeInTheDocument();
   });
 
-  it("omits the posting link when job_url is not http(s)", async () => {
+  it("leaves the title unlinked when job_url is not http(s)", async () => {
     routes["/api/jobs/job-1"] = () =>
       json(200, { job_id: "job-1", title: "ML Engineer", company: "Acme", job_url: "javascript:alert(1)" });
     renderPage();
     await screen.findByRole("heading", { level: 1, name: /ml engineer/i });
-    expect(screen.queryByRole("link", { name: /view posting/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /ml engineer/i })).not.toBeInTheDocument();
   });
 
   it("selects the best matching tag, shows a labelled Resume select and Edit link", async () => {

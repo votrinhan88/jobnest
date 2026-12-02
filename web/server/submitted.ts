@@ -9,7 +9,7 @@ import type { SubmittedEntry } from "@/shared/types/submitted";
 
 export type { SubmittedEntry, SubmittedState } from "@/shared/types/submitted";
 
-export function matchesSubmittedCopy(entry: SubmittedEntry, meta: ResumeMeta): boolean {
+export function matchesSubmittedCopy(entry: SubmittedEntry, meta: Pick<ResumeMeta, "tag" | "version" | "textHash" | "snapshotId">): boolean {
   return entry.tag === meta.tag && entry.version === meta.version &&
     entry.textHash === meta.textHash && entry.snapshotId === meta.snapshotId;
 }
@@ -76,14 +76,14 @@ export function writeSubmitted(
 }
 
 export async function writeSubmittedUnlocked(
-  profile: string, jobId: string, entry: Omit<SubmittedEntry, "at"> | null
+  profile: string, jobId: string, entry: (Omit<SubmittedEntry, "at"> & { at?: string }) | null
 ): Promise<SubmittedEntry | null> {
   const all = await readAll(profile);
   if (entry === null) {
     delete all[jobId];
   } else {
     const { tag, version, textHash, snapshotId } = entry;
-    all[jobId] = { tag, version, textHash, snapshotId, at: new Date().toISOString() };
+    all[jobId] = { tag, version, textHash, snapshotId, at: entry.at ?? new Date().toISOString() };
   }
   await writeAll(profile, all);
   return entry === null ? null : all[jobId];

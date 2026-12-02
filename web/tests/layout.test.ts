@@ -14,7 +14,6 @@ const FEATURE_LIB: Record<string, string[]> = {
   applications: ["gantt", "kanban"],
   statistics: ["sankey", "sankey-layout", "statistics"],
   scrape: ["board-discovery", "schedule-presets"],
-  jobs: ["matching"],
   profile: ["profile-request"],
   resumes: ["resumes/graph", "resumes/template"],
 };
@@ -22,13 +21,12 @@ const FEATURE_LIB: Record<string, string[]> = {
 const SHARED_UI = [
   "disclosure.tsx", "floating-layer.tsx", "job-dialog.tsx", "job-row-actions.tsx", "nav.tsx",
   "notification-bell.tsx", "pagination.tsx", "status-icon.tsx", "status-menu.tsx", "theme-toggle.tsx",
-  "toast.tsx", "toggle-pill.tsx", "tooltip.tsx", "use-change-status.ts", "use-dialog-focus.ts",
+  "toast.tsx", "toggle-pill.tsx", "tooltip.tsx", "use-change-status.ts", "use-dialog-focus.ts", "use-dismiss.ts",
 ];
 
 const FEATURE_UI: Record<string, string[]> = {
   jobs: ["jobs-table.tsx"],
   statistics: ["sankey-chart.tsx"],
-  resumes: ["use-dismiss.ts"],
 };
 
 const movedUi = [
@@ -46,8 +44,9 @@ const movedApp: string[][] = [
   ...["resume-sheet.tsx", "resume-viewer.tsx"].map((n) => [`app/resume/_components/${n}`, `shared/ui/${n}`]),
   ...[
     "outdated-dot.tsx", "resume-detail-head.tsx", "resume-editor.tsx", "resume-graph.tsx",
-    "resume-new.tsx", "resume-trash.tsx", "use-resume-detail-actions.ts",
+    "resume-new.tsx", "use-resume-detail-actions.ts",
   ].map((n) => [`app/resume/_components/${n}`, `features/resumes/ui/${n}`]),
+  ["app/resume/_components/resume-trash.tsx", "shared/ui/document-trash.tsx"],
   ["app/resume/merge/_components/merge-resolver.tsx", "features/resumes/ui/merge-resolver.tsx"],
   ...[
     "icons.tsx", "jobspy-update-notice.tsx", "lines-input.tsx", "run-history.tsx", "run-output.tsx",
@@ -57,8 +56,8 @@ const movedApp: string[][] = [
 ];
 
 const SERVER_LIB = [
-  "analysis", "analysis-store", "backfill", "config", "csv", "dismissed-boards", "file-ops", "hash", "manual-job",
-  "normalize-job", "notifications", "profile-settings", "profile", "resume-convert", "scheduler",
+  "backfill", "config", "csv", "dismissed-boards", "file-ops", "hash", "manual-job",
+  "normalize-job", "notifications", "profile-settings", "profile", "scheduler",
   "scrape-run", "scrape-runner", "scrape-status", "status-log", "submitted", "jobspy-version",
   "resumes/extract", "resumes/library", "resumes/meta-store", "resumes/mutation-lock",
   "resumes/snapshot-name", "resumes/trash",
@@ -71,6 +70,7 @@ const movedServer: string[][] = [
 
 const moved = [
   ...SHARED_LIB.map((name) => [`lib/${name}.ts`, `shared/lib/${name}.ts`]),
+  ["lib/matching.ts", "shared/lib/resumes/matching.ts"],
   ...Object.entries(FEATURE_LIB).flatMap(([feature, names]) =>
     names.map((name) => [`lib/${name}.ts`, `features/${feature}/lib/${path.basename(name)}.ts`]),
   ),

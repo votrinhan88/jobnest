@@ -149,7 +149,7 @@ def test_upsert_resolves_repost_to_stored_job_id(tmp_path):
     assert result["duplicate_of"].tolist() == ["", "stored"]
 
 
-def test_workday_matches_requisitions_by_tenant(tmp_path):
+def test_workday_matches_requisitions_by_tenant(mocker):
     from jobnest.scrape.ats import fetch_workday
 
     def fetch(url, payload):
@@ -168,9 +168,8 @@ def test_workday_matches_requisitions_by_tenant(tmp_path):
     stored = first.drop(columns=["workday_tenant"]).assign(
         job_id="stored", job_url="https://first.wd5.myworkdayjobs.com/Old/job/Engineer_JR1"
     )
-    path = tmp_path / "jobs.csv"
-    stored.to_csv(path, index=False)
-    result = scraper._upsert(fresh, path, False)
+    mocker.patch("jobnest.jobs.upsert.pd.read_csv", return_value=stored.fillna(""))
+    result = scraper._upsert(fresh, "jobs.csv", False)
     assert result["company"].tolist() == ["First", "Second"]
     assert result.at[0, "job_id"] == "stored"
 

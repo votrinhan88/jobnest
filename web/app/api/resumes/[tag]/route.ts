@@ -6,7 +6,11 @@ import {
   renameResume,
   saveResumeText,
 } from "@/server/resumes/library";
-import { readMeta } from "@/server/resumes/meta-store";
+import path from "node:path";
+import { documentResponse } from "@/server/document-response";
+import { hashText } from "@/server/hash";
+import { resumeLibraryItemDir } from "@/server/profile-paths";
+import { readMeta, TEXT_FILE } from "@/server/resumes/meta-store";
 import { isValidTag } from "@/shared/lib/tag";
 
 type Context = { params: Promise<{ tag: string }> };
@@ -14,7 +18,7 @@ type Context = { params: Promise<{ tag: string }> };
 const NO_RESUME = { error: "Resume not found" };
 const INVALID_TAG = { error: "Pick a valid resume tag." };
 
-export async function GET(_request: NextRequest, { params }: Context) {
+export async function GET(request: NextRequest, { params }: Context) {
   const profile = await getActiveProfile();
   if (!profile) {
     return Response.json({ error: "No active profile" }, { status: 400 });
@@ -25,8 +29,13 @@ export async function GET(_request: NextRequest, { params }: Context) {
   if (!meta) {
     return Response.json(NO_RESUME, { status: 404 });
   }
-  const text = await readResumeText(profile, tag);
-  return Response.json({ meta, text });
+  return documentResponse(request, profile, meta, path.join(resumeLibraryItemDir(profile, tag), TEXT_FILE),
+    () => readResumeText(profile, tag), (text) => Response.json({
+      meta: text !== null && meta.ext === "pdf" && !meta.edited && hashText(text) !== meta.textHash
+        ? { ...meta, edited: true }
+        : meta,
+      text,
+    }));
 }
 
 export async function PATCH(request: NextRequest, { params }: Context) {

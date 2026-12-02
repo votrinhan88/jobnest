@@ -2,6 +2,7 @@ import { createElement, type FormEvent, Fragment, type ReactNode, useState } fro
 import Link from "next/link";
 import type { ResumeMeta } from "@/shared/types/resumes/meta-store";
 import type { MergeConflict } from "@/shared/lib/resumes/merge";
+import { useDocumentRename } from "@/shared/ui/document-head";
 import { useToast } from "@/shared/ui/toast";
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
@@ -21,43 +22,17 @@ function renameErrorMessage(status: number): string {
 }
 
 export function useRenameResume(meta: ResumeMeta, onRenamed: (tag: string) => Promise<void> | void) {
-  const [renaming, setRenaming] = useState(false);
-  const [renameValue, setRenameValue] = useState(meta.tag);
-  const [renameError, setRenameError] = useState<string | null>(null);
-
-  function startRename() {
-    setRenaming(true);
-    setRenameValue(meta.tag);
-    setRenameError(null);
-  }
-
-  function cancelRename() {
-    setRenaming(false);
-    setRenameError(null);
-  }
-
-  async function saveRename(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setRenameError(null);
-    if (renameValue === meta.tag) {
-      setRenaming(false);
-      return;
-    }
+  return useDocumentRename(meta.tag, async (tag) => {
     const res = await fetch(resumePath(meta.tag), {
       method: "PATCH",
       headers: JSON_HEADERS,
-      body: JSON.stringify({ tag: renameValue }),
+      body: JSON.stringify({ tag }),
     }).catch(() => null);
-    if (!res?.ok) {
-      setRenameError(renameErrorMessage(res?.status ?? 0));
-      return;
-    }
+    if (!res?.ok) return renameErrorMessage(res?.status ?? 0);
     const data = (await res.json()) as { tag: string };
-    setRenaming(false);
     await onRenamed(data.tag);
-  }
-
-  return { renaming, setRenaming, renameValue, setRenameValue, renameError, startRename, cancelRename, saveRename };
+    return null;
+  });
 }
 
 export function useForkResume(

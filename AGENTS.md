@@ -27,7 +27,7 @@ When the user asks to be grilled, run the `grill-me` skill and ask each round wi
 Engine invariants — do not break:
 
 - `_PRESERVE_ON_UPSERT` = `{status, status_updated_at, location, job_id}`. A new scrape must never overwrite these columns on an existing row.
-- `job_id` is immutable identity (md5 of `job_url`, slugified `company-title`). Changing it breaks application tracking. Preserved by upsert.
+- `job_id` is immutable identity (see [identity rules](docs/spec/engine.md#identity)). Changing it breaks application tracking. Preserved by upsert.
 - Upsert is incremental. `--overwrite` is the only wipe path.
 - No concurrent scrape runs against the same profile.
 - Flat files are the storage contract — no database, no authentication.
@@ -54,7 +54,7 @@ From the repository root:
 
 - Full check: `uv run python scripts/dev.py check`
 - Quick loop while iterating (ruff, pytest, tsc, affected web tests; no mypy, eslint, build): `uv run python scripts/dev.py quick`
-- Python lint: `uv run python scripts/dev.py lint`
+- Python lint and type check: `uv run python scripts/dev.py lint`
 - Python tests: `uv run python scripts/dev.py test`
 - Web development server: `uv run python scripts/dev.py dev`
 
@@ -96,4 +96,4 @@ Web:
 ## Git Workflow
 
 - Conventional commits: `feat:`, `fix:`, `refactor:`, `docs:`
-- Commit to `main` directly; keep each commit focused and green.
+- Work on `dev`. Keep commits focused and green. Changes to `main` require the owner's approval.

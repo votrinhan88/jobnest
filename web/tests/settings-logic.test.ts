@@ -330,10 +330,20 @@ describe("page-widths", () => {
       expect(allCss).not.toContain("page-content:not(.page-content--wide) > *");
     });
   
+    it.each(["resume/page.tsx", "cover-letters/page.tsx"])(
+      "%s uses the shared document library shell",
+      (file) => expect(source(file)).toContain("<DocumentLibraryPage")
+    );
+
+    it.each(["../shared/ui/document-library-page.tsx", "cover-letters/[tag]/page.tsx"])(
+      "%s uses the shared document page widths",
+      (file) => expect(source(file)).toContain("<DocumentPage ")
+    );
+
     it("assigns every page wrapper to its required tier", () => {
       const pages: Record<string, string[]> = {
         "jobs/page.tsx": ["large"],
-        "resume/page.tsx": ["large", "full"],
+        "../shared/ui/document-workspace.tsx": ["large", "full"],
         "applications/page.tsx": ["large"],
         "archived/page.tsx": ["large"],
         "jobs/[jobId]/review/page.tsx": ["large"],

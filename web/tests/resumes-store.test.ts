@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { applyRewrite, deleteResume, getForkMerge, importFile, importText, listResumes, lockResume, readOriginal, readResumeText, renameResume, resolveFork, saveResumeText } from "@/server/resumes/library";
+import { deleteResume, getForkMerge, importFile, importText, listResumes, lockResume, readOriginal, readResumeText, renameResume, resolveFork, saveResumeText } from "@/server/resumes/library";
 import { makeDataDir, pdfWithLines, removeDataDir, seedProfile, tinyPdf } from "@/tests/helpers";
 import { extractText, isSupportedFile } from "@/server/resumes/extract";
 import fs from "fs/promises";
@@ -50,43 +50,6 @@ describe("resumes-edit", () => {
   });
 
 
-  describe("applyRewrite", () => {
-    it("replaces one exact line", () => {
-      const result = applyRewrite("A\nDeveloped ML systems.\nB", "Developed ML systems.", "Built ML systems.");
-      expect(result).toEqual({ ok: true, text: "A\nBuilt ML systems.\nB" });
-    });
-
-    it("ignores surrounding space on the original", () => {
-      const result = applyRewrite("- Developed ML systems.", "  Developed ML systems. ", "Built ML systems.");
-      expect(result).toEqual({ ok: true, text: "- Built ML systems." });
-    });
-
-    it("fails when the original is not in the text", () => {
-      expect(applyRewrite("A", "Z", "Y")).toEqual({ ok: false, reason: "not_found" });
-    });
-
-    it("does not replace an original that is only part of a longer line", () => {
-      expect(applyRewrite("Managed projects across teams", "Managed projects", "Led projects")).toEqual({
-        ok: false,
-        reason: "not_found",
-      });
-    });
-
-    it("preserves indentation and bullet prefixes on a matched line", () => {
-      expect(applyRewrite("  - Managed projects", "Managed projects", "Led projects")).toEqual({
-        ok: true,
-        text: "  - Led projects",
-      });
-    });
-
-    it("fails when the original appears more than once", () => {
-      expect(applyRewrite("Z\nZ", "Z", "Y")).toEqual({ ok: false, reason: "ambiguous" });
-    });
-
-    it("fails on an empty original", () => {
-      expect(applyRewrite("A", "  ", "Y")).toEqual({ ok: false, reason: "not_found" });
-    });
-  });
 });
 
 describe("resumes-extract", () => {

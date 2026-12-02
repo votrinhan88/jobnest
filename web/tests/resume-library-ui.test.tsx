@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { userEvent } from "@/tests/user-event";
+import userEventLibrary from "@testing-library/user-event";
 import ResumePage from "@/app/resume/page";
 import { allCss, rule } from "@/tests/css";
 
@@ -42,6 +43,7 @@ describe("resume-library-page", () => {
 
 
   afterEach(() => {
+    window.history.replaceState(null, "", "/resume");
     vi.unstubAllGlobals();
   });
 
@@ -75,14 +77,48 @@ describe("resume-library-page", () => {
 
 
   describe("Resume library page", () => {
+    it("opens Create from the create query parameter", async () => {
+      window.history.replaceState(null, "", "/resume?create=1");
+      render(<ResumePage />);
+      const dialog = await screen.findByRole("dialog", { name: "New resume" });
+      expect(within(dialog).getByRole("tab", { name: "Template" })).toBeInTheDocument();
+      await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      expect(screen.queryByRole("dialog", { name: "New resume" })).not.toBeInTheDocument();
+      expect(new URLSearchParams(window.location.search).has("create")).toBe(false);
+    });
+
+    it("prefills the tag from the prefill query parameter", async () => {
+      window.history.replaceState(null, "", "/resume?create=1&prefill=ml-engineer-acme");
+      render(<ResumePage />);
+      const dialog = await screen.findByRole("dialog", { name: "New resume" });
+      expect(within(dialog).getByLabelText("Tag")).toHaveValue("ml-engineer-acme");
+      expect(new URLSearchParams(window.location.search).has("prefill")).toBe(false);
+    });
+
     it("keeps the delete confirmation tag style", () => {
       expect(rule(allCss, ".resume-item-tag")["font-weight"]).toBe("500");
     });
 
+    it("filters the graph by the URL query and preserves the query when selecting a resume", async () => {
+      window.history.replaceState(null, "", "/resume?q=notes");
+      render(<ResumePage />);
+      await row("notes");
+      const filter = screen.getByRole("searchbox", { name: "Filter" });
+      expect(filter).toHaveValue("notes");
+      expect(screen.queryByRole("button", { name: "backend" })).not.toBeInTheDocument();
+      expect(new URLSearchParams(window.location.search).get("q")).toBe("notes");
+      await userEvent.clear(filter);
+      expect(await row("backend")).toBeInTheDocument();
+      expect(new URLSearchParams(window.location.search).has("q")).toBe(false);
+    });
+
     it("shows graph rows with version and date", async () => {
       render(<ResumePage />);
-      expect(await row("backend")).toHaveTextContent("2 Nov");
-      expect(await row("backend")).toHaveTextContent("v2");
+      const table = await screen.findByRole("table", { name: "Resume forks" });
+      expect(within(table).getByRole("columnheader", { name: "Graph" })).toBeInTheDocument();
+      const backend = (await row("backend")).closest('[role="row"]') as HTMLElement;
+      expect(within(backend).getByRole("cell", { name: "2 Nov" })).toBeInTheDocument();
+      expect(within(backend).getByRole("cell", { name: "v2" })).toBeInTheDocument();
       await waitFor(() => expect(detail()).toHaveTextContent("backend"));
       expect(detail()).not.toHaveTextContent(/version 2/i);
       await select("notes");
@@ -196,7 +232,7 @@ describe("resume-library-page", () => {
       await userEvent.click(screen.getByRole("tab", { name: "Import" }));
       await userEvent.clear(screen.getByLabelText("Tag"));
       await userEvent.type(screen.getByLabelText("Tag"), "new-one");
-      await userEvent.upload(screen.getByLabelText("Resume file"), file);
+      await userEventLibrary.upload(screen.getByLabelText("Resume file"), file);
       await userEvent.click(submitCreate());
       expect(await row("new-one")).toBeInTheDocument();
       const body = calls("POST /api/resumes")[0][1].body as FormData;
@@ -261,7 +297,7 @@ describe("resume-library-page", () => {
       await userEvent.click(screen.getByRole("tab", { name: "Import" }));
       await userEvent.clear(screen.getByLabelText("Tag"));
       await userEvent.type(screen.getByLabelText("Tag"), "x");
-      await userEvent.upload(screen.getByLabelText("Resume file"), new File(["x"], "cv.docx"), { applyAccept: false });
+      await userEventLibrary.upload(screen.getByLabelText("Resume file"), new File(["x"], "cv.docx"), { applyAccept: false });
       await userEvent.click(submitCreate());
       expect(await screen.findByRole("alert")).toHaveTextContent("Use a PDF, TEX, MD or TXT file.");
       expect(screen.getByLabelText("Tag")).toHaveValue("x");
@@ -272,7 +308,7 @@ describe("resume-library-page", () => {
       await openImport();
       await userEvent.click(screen.getByRole("tab", { name: "Import" }));
       expect(submitCreate()).toBeDisabled();
-      await userEvent.upload(screen.getByLabelText("Resume file"), file);
+      await userEventLibrary.upload(screen.getByLabelText("Resume file"), file);
       expect(submitCreate()).toBeEnabled();
     });
 
@@ -506,7 +542,6 @@ describe("resume-edit-bar", () => {
       "GET /api/resumes": () => json(200, { resumes: [meta("backend", { textHash: "h1" }), snapshot("backend", 1)] }),
       "GET /api/resumes/trash": () => json(200, { entries: [] }),
       "GET /api/resumes/backend": () => json(200, { meta: meta("backend"), text: "Backend text" }),
-      "GET /api/resume-convert": () => json(200, { available: false }),
       "GET /api/profiles": () => json(200, { active: "alice" }),
       "GET /api/profile-settings?profile=alice": () => json(200, { autosave: false }),
       "PUT /api/resumes/backend": () => json(saveResponse, saveResponse < 400 ? { version: 2 } : { error: "disk full" }),
@@ -521,6 +556,7 @@ describe("resume-edit-bar", () => {
 
 
   afterEach(() => {
+    window.history.replaceState(null, "", "/resume");
     vi.unstubAllGlobals();
   });
 
@@ -559,7 +595,6 @@ describe("resume-edit-bar", () => {
     });
 
     it("shows the read-only text and sheet at full width with Export as the only editor control", async () => {
-      routes["GET /api/resume-convert"] = () => json(200, { available: true });
       render(<ResumePage />);
       await selectResume();
       await userEvent.click(within(head()).getByRole("button", { name: "View" }));
@@ -568,7 +603,7 @@ describe("resume-edit-bar", () => {
       expect(editor.closest(".page-content")).toHaveClass("page-content--full");
       expect(within(screen.getByRole("article", { name: "Resume preview" })).getByText("Backend text")).toBeInTheDocument();
       expect(within(head()).getByRole("button", { name: "Export" })).toBeInTheDocument();
-      expect(within(head()).queryByRole("button", { name: /^(Save|Convert with model)$/ })).not.toBeInTheDocument();
+      expect(within(head()).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
       expect(within(head()).queryByRole("checkbox", { name: "Autosave" })).not.toBeInTheDocument();
       expect(within(head()).queryByRole("status")).not.toBeInTheDocument();
       expect(head().querySelector(".resume-version")).toHaveTextContent("v1");

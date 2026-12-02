@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import { JobsToolbar } from "@/shared/ui/jobs-toolbar";
 import { allCss, rule } from "@/tests/css";
-import userEvent from "@testing-library/user-event";
+
 import { Disclosure } from "@/shared/ui/disclosure";
 import { Pagination } from "@/shared/ui/pagination";
 import ProfilePage from "@/app/profile/page";
@@ -22,9 +22,11 @@ import { ToastProvider, type ToastOptions, useToast } from "@/shared/ui/toast";
 import { TogglePill } from "@/shared/ui/toggle-pill";
 import { ResumeNew } from "@/features/resumes/ui/resume-new";
 import { Tooltip } from "@/shared/ui/tooltip";
-import { useDismiss } from "@/features/resumes/ui/use-dismiss";
+import { useDismiss } from "@/shared/ui/use-dismiss";
 import ScrapePage from "@/app/scrape/page";
 import { useScrapeRun } from "@/features/scrape/ui/use-scrape-run";
+import userEventLibrary from "@testing-library/user-event";
+import { setupUserEvent, userEvent } from "@/tests/user-event";
 
 describe("button-roles", () => {
   function toolbar() {
@@ -760,8 +762,8 @@ describe("tooltip", () => {
 
     it("hides on mouse leave", async () => {
       setup();
-      await userEvent.hover(screen.getByRole("button", { name: "Go" }));
-      await userEvent.unhover(screen.getByRole("button", { name: "Go" }));
+      await userEventLibrary.hover(screen.getByRole("button", { name: "Go" }));
+      await userEventLibrary.unhover(screen.getByRole("button", { name: "Go" }));
       expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     });
 
@@ -947,7 +949,7 @@ describe("scrape-keywords", () => {
   
     it("saves the current titles through the icon", async () => {
       render(<ScrapePage />);
-      await userEvent.click(await screen.findByLabelText("Save job titles"));
+      await userEventLibrary.click(await screen.findByLabelText("Save job titles"));
   
       const save = calls.find((c) => c.url === "/api/keywords" && c.method === "PUT");
       expect(save?.body).toEqual({ keywords: ["Current Role"] });
@@ -1323,7 +1325,7 @@ describe("scrape-layout", () => {
     });
   
     it("hides the optional settings behind an Advanced switch that shows them when on", async () => {
-      const user = userEvent.setup();
+      const user = setupUserEvent();
       render(<ScrapePage />);
       const frame = await screen.findByRole("group", { name: "Scrape settings" });
       const toggle = within(frame).getByRole("switch", { name: /Advanced settings/ });
@@ -1350,7 +1352,7 @@ describe("scrape-layout", () => {
     });
   
     it("shows whether the settings are saved", async () => {
-      const user = userEvent.setup();
+      const user = setupUserEvent();
       render(<ScrapePage />);
       const frame = await screen.findByRole("group", { name: "Scrape settings" });
       expect(within(frame).getByRole("status")).toHaveTextContent("All changes saved");
@@ -1363,7 +1365,7 @@ describe("scrape-layout", () => {
   
     it("shows a save error with a retry", async () => {
       putOk = false;
-      const user = userEvent.setup();
+      const user = setupUserEvent();
       render(<ScrapePage />);
       const frame = await screen.findByRole("group", { name: "Scrape settings" });
   
@@ -1375,7 +1377,7 @@ describe("scrape-layout", () => {
   
     it("lists suggested boards inside Advanced and adds one", async () => {
       boards = [{ entry: "ashby:xero", name: "Xero", jobs: 3 }];
-      const user = userEvent.setup();
+      const user = setupUserEvent();
       render(<ScrapePage />);
       const frame = await screen.findByRole("group", { name: "Scrape settings" });
       await user.click(within(frame).getByRole("switch", { name: /Advanced settings/ }));
@@ -1395,7 +1397,7 @@ describe("scrape-layout", () => {
   
     it("dismisses a suggestion and previews ten in two columns", async () => {
       boards = Array.from({ length: 12 }, (_, i) => ({ entry: `lever:co${i}`, name: `Co${i}`, jobs: 12 - i }));
-      const user = userEvent.setup();
+      const user = setupUserEvent();
       render(<ScrapePage />);
       await user.click(await screen.findByRole("switch", { name: /Advanced settings/ }));
       const suggestions = await screen.findByRole("region", { name: "Suggested company boards" });
@@ -1427,7 +1429,7 @@ describe("scrape-layout", () => {
     });
   
     it("reserves the suggested boards slot until the fetch settles, then drops it when empty", async () => {
-      const user = userEvent.setup();
+      const user = setupUserEvent();
       const { container } = render(<ScrapePage />);
       const frame = await screen.findByRole("group", { name: "Scrape settings" });
       await user.click(within(frame).getByRole("switch", { name: /Advanced settings/ }));

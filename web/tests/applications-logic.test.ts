@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { groupByStatus } from "@/features/applications/lib/kanban";
 import type { Job, JobStatus } from "@/server/csv";
 import type { StatusLogEntry } from "@/server/status-log";
-import { buildGanttRows } from "@/features/applications/lib/gantt";
+import { applyGanttRange, buildGanttRows, computeGanttScale, DAY_MS, MIN_PX_PER_DAY } from "@/features/applications/lib/gantt";
 import * as status from "@/shared/lib/status";
 import { STALE_DAYS, formatLastSeen, isClosed, isNew, isStale, latestCrawlAt } from "@/shared/lib/lifecycle";
 import { undoPatchBody } from "@/shared/lib/undo";
@@ -180,6 +180,119 @@ describe("gantt", () => {
   
     it("returns no rows and null bounds when there is no data", () => {
       expect(buildGanttRows([], [], NOW)).toEqual({ rows: [], min: null, max: null });
+    });
+  });
+
+  describe("computeGanttScale", () => {
+    it("fits a fractional container width without adding a rounding gap", () => {
+      const scale = computeGanttScale({ containerWidth: 336.5, labelWidth: 0, padding: 24, days: 30 });
+      expect(scale.trackWidth).toBe(312.5);
+      expect(scale.overflows).toBe(false);
+    });
+    it("computes pxPerDay from available width and days without overflow", () => {
+      const scale = computeGanttScale({ containerWidth: 900, labelWidth: 220, padding: 36, days: 16 });
+      expect(scale.pxPerDay).toBeCloseTo((900 - 220 - 36) / 16);
+      expect(scale.overflows).toBe(false);
+    });
+
+    it("clamps pxPerDay to MIN_PX_PER_DAY and marks overflow when span is wide", () => {
+      const scale = computeGanttScale({ containerWidth: 400, labelWidth: 0, padding: 24, days: 200 });
+      expect(scale.pxPerDay).toBe(MIN_PX_PER_DAY);
+      expect(scale.trackWidth).toBe(200 * MIN_PX_PER_DAY);
+      expect(scale.overflows).toBe(true);
+    });
+
+    it("handles zero or sub-day spans safely without dividing by zero", () => {
+      const scale = computeGanttScale({ containerWidth: 600, labelWidth: 220, padding: 36, days: 0 });
+      expect(Number.isFinite(scale.pxPerDay)).toBe(true);
+      expect(scale.days).toBe(1);
+    });
+  });
+
+  describe("applyGanttRange", () => {
+    it("filters out rows outside the 30d window and clamps crossing segments to the start edge", () => {
+      const anchor = Date.UTC(2026, 8, 100);
+      const oldEnd = anchor - 40 * DAY_MS;
+      const oldStart = anchor - 60 * DAY_MS;
+      const crossStart = anchor - 45 * DAY_MS;
+      const recentStart = anchor - 10 * DAY_MS;
+      const data = {
+        rows: [
+          {
+            job_id: "recent",
+            title: "Recent",
+            company: "Co",
+            segments: [{ status: "applied" as JobStatus, start: recentStart, end: anchor }],
+            lastActivity: recentStart,
+          },
+          {
+            job_id: "crossing",
+            title: "Crossing",
+            company: "Co",
+            segments: [{ status: "shortlisted" as JobStatus, start: crossStart, end: anchor }],
+            lastActivity: crossStart,
+          },
+          {
+            job_id: "old",
+            title: "Old",
+            company: "Co",
+            segments: [{ status: "rejected" as JobStatus, start: oldStart, end: oldEnd }],
+            lastActivity: oldStart,
+          },
+        ],
+        min: oldStart,
+        max: anchor,
+      };
+
+      const ranged = applyGanttRange(data, "30d");
+      expect(ranged).not.toBeNull();
+      expect(ranged!.rows.map((r) => r.job_id)).toEqual(["recent", "crossing"]);
+      expect(ranged!.rows[1].segments[0].start).toBe(ranged!.start);
+      expect(ranged!.rows[1].segments[0].end).toBe(anchor);
+    });
+
+    it("keeps all rows when range is all", () => {
+      const anchor = Date.UTC(2026, 8, 100);
+      const oldStart = anchor - 120 * DAY_MS;
+      const data = {
+        rows: [
+          {
+            job_id: "old",
+            title: "Old",
+            company: "Co",
+            segments: [{ status: "applied" as JobStatus, start: oldStart, end: anchor }],
+            lastActivity: oldStart,
+          },
+        ],
+        min: oldStart,
+        max: anchor,
+      };
+      const ranged = applyGanttRange(data, "all");
+      expect(ranged).not.toBeNull();
+      expect(ranged!.rows).toHaveLength(1);
+      expect(ranged!.start).toBeLessThanOrEqual(oldStart);
+    });
+
+    it("handles a single-day history with a positive span and keeps the segment", () => {
+      const day = Date.UTC(2026, 8, 15);
+      const data = {
+        rows: [
+          {
+            job_id: "one",
+            title: "One",
+            company: "Co",
+            segments: [{ status: "shortlisted" as JobStatus, start: day, end: day }],
+            lastActivity: day,
+          },
+        ],
+        min: day,
+        max: day,
+      };
+      const ranged = applyGanttRange(data, "90d");
+      expect(ranged).not.toBeNull();
+      expect(ranged!.end).toBeGreaterThan(ranged!.start);
+      expect(ranged!.rows).toHaveLength(1);
+      expect(ranged!.rows[0].segments).toEqual([{ status: "shortlisted", start: day, end: day }]);
     });
   });
 });

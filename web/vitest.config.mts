@@ -6,15 +6,40 @@ const alias = {
   "server-only": path.resolve(import.meta.dirname, "tests/stubs/server-only.ts"),
 };
 
+const isolatedNodeTests = [
+  "api-jobs-create",
+  "api-profiles-schedule",
+  "api-scrape-config",
+  "api-scrape-run",
+  "backfill",
+  "config",
+  "instrumentation",
+  "normalize-job",
+  "scheduler",
+  "scrape-cancel",
+  "scrape-runner",
+].map((name) => `tests/${name}.test.ts`);
+
 export default defineConfig({
   test: {
     projects: [
       {
         resolve: { alias },
         test: {
-          name: "node",
+          name: "node-isolated",
           environment: "node",
+          isolate: true,
+          include: isolatedNodeTests,
+        },
+      },
+      {
+        resolve: { alias },
+        test: {
+          name: "node-shared",
+          environment: "node",
+          pool: "vmThreads",
           include: ["tests/**/*.test.ts"],
+          exclude: isolatedNodeTests,
         },
       },
       {

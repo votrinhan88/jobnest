@@ -25,12 +25,23 @@ export function manualJobId(title: string, company: string, nowIso: string): str
   return `${slug(company)}-${slug(title)}-${hash}`;
 }
 
+function stableJobId(job: Pick<ManualJobInput, "company" | "title" | "job_url">): string {
+  const prefix = `${slug(job.company)}-${slug(job.title)}`;
+  if (!job.job_url) return prefix;
+  const hash = createHash("md5").update(job.job_url).digest("hex").slice(0, 8);
+  return `${prefix}-${hash}`;
+}
+
+export async function addManualJob(csvPath: string, input: ManualJobInput): Promise<Job> {
+  return (await saveManualJob(csvPath, input, false)).job;
+}
+
 // The lifecycle times stay empty. A value in last_seen_at would move the latest crawl time and
 // hide the New mark from every scraped row.
-export async function addManualJob(csvPath: string, input: ManualJobInput): Promise<Job> {
+export async function saveManualJob(csvPath: string, input: ManualJobInput, reuseExisting: boolean) {
   const now = new Date().toISOString();
   const job = {
-    job_id: manualJobId(input.title, input.company, now),
+    job_id: reuseExisting ? stableJobId(input) : manualJobId(input.title, input.company, now),
     site: "manual",
     title: input.title,
     company: input.company,
@@ -42,8 +53,14 @@ export async function addManualJob(csvPath: string, input: ManualJobInput): Prom
     status_updated_at: input.status ? now : "",
   } as unknown as Job;
   await fs.mkdir(path.dirname(csvPath), { recursive: true });
-  await withCsvLock(csvPath, async () => {
-    await writeJobs(csvPath, [...(await readJobs(csvPath)), job]);
+  return withCsvLock(csvPath, async () => {
+    const jobs = await readJobs(csvPath);
+    const existing = reuseExisting && (
+      jobs.find((row) => row.job_id === job.job_id) ??
+      jobs.find((row) => row.site === "manual" && stableJobId(row) === job.job_id)
+    );
+    if (existing) return { job: existing, existing: true };
+    await writeJobs(csvPath, [...jobs, job]);
+    return { job, existing: false };
   });
-  return job;
 }

@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import { ToastProvider } from "@/shared/ui/toast";
-import { useDismiss } from "@/features/resumes/ui/use-dismiss";
+import { useDismiss } from "@/shared/ui/use-dismiss";
 import { NotificationBell } from "@/shared/ui/notification-bell";
 import ScrapePage from "@/app/scrape/page";
 import { RunHistory } from "@/features/scrape/ui/run-history";
@@ -13,6 +13,7 @@ import { useScrapeRun } from "@/features/scrape/ui/use-scrape-run";
 import JobsPage from "@/app/jobs/page";
 import ProfilePage from "@/app/profile/page";
 import StatisticsPage from "@/app/statistics/page";
+import { userEvent } from "@/tests/user-event";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),

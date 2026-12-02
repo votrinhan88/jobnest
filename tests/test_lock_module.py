@@ -33,9 +33,9 @@ def test_csv_write_lock_is_exclusive_and_released(tmp_path):
     target = tmp_path / "jobs.csv"
     with lock.csv_write_lock(target):
         try:
-            with lock.csv_write_lock(target, timeout=0.1):
+            with lock.csv_write_lock(target, timeout=0):
                 raise AssertionError("nested write lock should time out")
         except lock.ScrapeBusyError:
             pass
-    with lock.csv_write_lock(target, timeout=0.1):
+    with lock.csv_write_lock(target, timeout=0):
         pass

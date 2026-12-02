@@ -308,27 +308,14 @@ class TestBackfillRegions:
 
 
 class TestSearchCountryHint:
-    def run_scrape(self, scraper, mocker, tmp_path, location):
-        mocker.patch.object(scraper, "_scrape_pair", return_value=jobs().iloc[:2])
-        merge = mocker.patch.object(scraper, "merge", return_value=jobs().iloc[:2])
-        scraper(save_path=str(tmp_path / "jobs.csv"), job="x", location=location, site_name=["linkedin"])
-        return merge
-
-    def test_a_single_search_country_is_passed_as_a_hint(self, scraper, mocker, tmp_path):
-        merge = self.run_scrape(scraper, mocker, tmp_path, "Vietnam")
-        assert merge.call_args.kwargs["country_hint"] == "Vietnam"
-
-    def test_the_country_is_the_last_part_of_a_city_search(self, scraper, mocker, tmp_path):
-        merge = self.run_scrape(scraper, mocker, tmp_path, "Ho Chi Minh City, Vietnam")
-        assert merge.call_args.kwargs["country_hint"] == "Vietnam"
-
-    def test_two_locations_in_one_country_still_give_the_hint(self, scraper, mocker, tmp_path):
-        merge = self.run_scrape(scraper, mocker, tmp_path, ["Sydney, Australia", "Melbourne, Australia"])
-        assert merge.call_args.kwargs["country_hint"] == "Australia"
-
-    def test_two_search_countries_give_no_hint(self, scraper, mocker, tmp_path):
-        merge = self.run_scrape(scraper, mocker, tmp_path, ["Australia", "Vietnam"])
-        assert merge.call_args.kwargs["country_hint"] is None
+    @pytest.mark.parametrize(("locations", "hint"), [
+        (["Vietnam"], "Vietnam"),
+        (["Ho Chi Minh City, Vietnam"], "Vietnam"),
+        (["Sydney, Australia", "Melbourne, Australia"], "Australia"),
+        (["Australia", "Vietnam"], None),
+    ])
+    def test_search_country_hint(self, scraper, locations, hint):
+        assert scraper._search_country(locations) == hint
 
     def test_merge_passes_the_hint_to_the_location_map(self, scraper, mocker):
         mocker.patch.object(scraper, "get_location_map", return_value={"Sydney, Australia": "Sydney, Australia"})
@@ -339,9 +326,13 @@ class TestSearchCountryHint:
 class TestScrapeFillsRegions:
     def test_a_scrape_writes_the_region_column(self, scraper, mocker, tmp_path):
         mocker.patch.object(scraper, "_scrape_pair", return_value=jobs().iloc[:2])
-        mocker.patch.object(scraper, "get_location_map", side_effect=lambda df: {loc: loc for loc in df["location"].unique()})
+        location_map = mocker.patch.object(
+            scraper, "get_location_map",
+            side_effect=lambda df, **kwargs: {loc: loc for loc in df["location"].unique()},
+        )
         path = tmp_path / "jobs.csv"
-        scraper(save_path=str(path), job="x", location="y", site_name=["linkedin"])
+        scraper(save_path=str(path), job="x", location="Sydney, Australia", site_name=["linkedin"])
+        assert location_map.call_args.kwargs == {"country_hint": "Australia"}
         out = pd.read_csv(path, keep_default_na=False)
         assert dict(zip(out["title"], out["region"])) == {"AI Engineer": "New South Wales", "ML Engineer": "Victoria"}
 

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type { Job, JobStatus } from "@/shared/types/csv";
 import { formatLocation } from "@/shared/lib/jobs-view";
 import { isArchivedStatus, isTrackedStatus, statusLabel } from "@/shared/lib/status";
@@ -17,11 +18,21 @@ export function KanbanView({
   onOpen: OpenJob;
 }) {
   const [dragging, setDragging] = useState<Job | null>(null);
+  const [toggles, setToggles] = useState<Partial<Record<JobStatus, boolean>>>({});
   const active = COLUMNS.filter((s) => !isArchivedStatus(s));
   const archive = COLUMNS.filter((s) => isArchivedStatus(s) && isTrackedStatus(s));
+  const defaultOpen = COLUMNS.find((col) => byStatus[col].length > 0) ?? null;
   const byId = new Map<string, Job>();
   for (const list of Object.values(byStatus)) {
     for (const job of list) byId.set(job.job_id, job);
+  }
+
+  function isOpen(status: JobStatus): boolean {
+    return toggles[status] ?? status === defaultOpen;
+  }
+
+  function toggleColumn(status: JobStatus) {
+    setToggles((prev) => ({ ...prev, [status]: !(prev[status] ?? status === defaultOpen) }));
   }
 
   function dropJob(jobId: string, status: JobStatus) {
@@ -37,8 +48,10 @@ export function KanbanView({
             key={col}
             status={col}
             jobs={byStatus[col]}
+            open={isOpen(col)}
             pending={pending}
             dragging={dragging}
+            onToggle={() => toggleColumn(col)}
             onDragJob={setDragging}
             onDropJob={(jobId) => dropJob(jobId, col)}
             onOpen={onOpen}
@@ -54,8 +67,10 @@ export function KanbanView({
                 key={col}
                 status={col}
                 jobs={byStatus[col]}
+                open={isOpen(col)}
                 pending={pending}
                 dragging={dragging}
+                onToggle={() => toggleColumn(col)}
                 onDragJob={setDragging}
                 onDropJob={(jobId) => dropJob(jobId, col)}
                 onOpen={onOpen}
@@ -71,16 +86,20 @@ export function KanbanView({
 function KanbanColumn({
   status,
   jobs,
+  open,
   pending,
   dragging,
+  onToggle,
   onDragJob,
   onDropJob,
   onOpen,
 }: {
   status: JobStatus;
   jobs: Job[];
+  open: boolean;
   pending: Set<string>;
   dragging: Job | null;
+  onToggle: () => void;
   onDragJob: (job: Job | null) => void;
   onDropJob: (jobId: string) => void;
   onOpen: OpenJob;
@@ -88,9 +107,10 @@ function KanbanColumn({
   const [over, setOver] = useState(false);
   // The list is oldest first, so a moved job lands at the bottom.
   const showSlot = over && dragging !== null && dragging.status !== status;
+  const panelId = `kanban-cards-${status}`;
   return (
     <section
-      className={`kanban-col${over ? " kanban-col--over" : ""}`}
+      className={`kanban-col${over ? " kanban-col--over" : ""}${open ? " kanban-col--open" : ""}`}
       aria-label={`${statusLabel(status)}, ${jobs.length}`}
       onDragOver={(e) => {
         e.preventDefault();
@@ -109,13 +129,24 @@ function KanbanColumn({
       }}
     >
       <div className="kanban-col-header">
-        <span className={`status-chip status-chip--${status} status-chip--with-icon`}>
-          <StatusIcon status={status} />
-          {statusLabel(status)}
-        </span>
-        <span className="kanban-count">{jobs.length}</span>
+        <button
+          type="button"
+          className="kanban-col-toggle"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={onToggle}
+        >
+          <span className={`status-chip status-chip--${status} status-chip--with-icon`}>
+            <StatusIcon status={status} />
+            {statusLabel(status)}
+          </span>
+          <span className="kanban-col-meta">
+            <span className="kanban-count">{jobs.length}</span>
+            <ChevronDown size={16} className="kanban-col-chevron" aria-hidden="true" />
+          </span>
+        </button>
       </div>
-      <div className={`kanban-cards${showSlot ? " kanban-cards--over" : ""}`}>
+      <div id={panelId} className={`kanban-cards${showSlot ? " kanban-cards--over" : ""}`}>
         {jobs.length === 0 ? (
           !showSlot && <p className="kanban-empty">No jobs</p>
         ) : (
@@ -164,8 +195,10 @@ function JobCard({
       <button type="button" className="job-card-title" onClick={(e) => onOpen(job, e.currentTarget)}>
         {job.title}
       </button>
-      <p className="job-card-company">{job.company}</p>
-      {job.location && <p className="job-card-location">{formatLocation(job)}</p>}
+      <div className="job-card-meta">
+        <p className="job-card-company">{job.company}</p>
+        {job.location && <p className="job-card-location">{formatLocation(job)}</p>}
+      </div>
     </div>
   );
 }

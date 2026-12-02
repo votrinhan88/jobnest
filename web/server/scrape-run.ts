@@ -1,6 +1,6 @@
 import "server-only";
 import fs from "fs/promises";
-import { scrapeRunPath } from "./profile";
+import { scrapeRunPath } from "./profile-paths";
 import type { SourceRunStatus } from "./scrape-status";
 
 export interface ScrapeRun {

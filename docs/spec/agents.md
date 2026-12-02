@@ -6,6 +6,8 @@ Agents reach saved data through three entry points. Only the Node MCP server wri
 
 `cd web && pnpm mcp:build` bundles `web/mcp/` into a self-contained stdio server at `web/dist/jobnest-mcp.mjs`. It calls `web/server/` directly, so it follows the web app status-log, lock and path-safety rules. Input schemas are in `web/mcp/tools/`.
 
+Before dispatching a tool call, the server returns `invalid_argument` for missing required arguments, wrong argument types, or undeclared arguments.
+
 ```
 node <repo>/web/dist/jobnest-mcp.mjs [--profile <name>] [--data-dir <path>]
 ```
@@ -21,16 +23,31 @@ Client config:
 | Tool | Contract |
 |---|---|
 | `list_profiles` | Profile names and the configured default |
-| `search_jobs` | Filter saved jobs; 50 rows by default, max 500; omits descriptions, duplicates and skipped jobs unless the status filter asks for skipped |
-| `get_job` | Full row and submitted-resume state |
+| `search_jobs` | Filter saved jobs; 50 rows by default, max 500; rejects invalid filter values with `invalid_argument`; omits descriptions, duplicates and skipped jobs by default |
+| `get_job` | Full row, submitted-resume state, and submitted-cover-letter state |
 | `update_job_status` | Writes status and history; `untriaged` clears it |
+| `attach_documents` | Freeze the supplied document versions before updating either attachment. If the second attachment write fails, restore the first. Null clears that attachment and omitted fields keep their current values. The top-level `changed` is true when either attachment is added, replaced, or cleared. Each attachment reports its own change |
+| `get_resume_fit` | The same ranked resumes, matched terms, and keyword gaps as the job match API |
+| `add_job` | Add a manual job with optional URL, location, description, and initial status. Identity uses the slugified company and title, with a URL hash suffix when supplied. Returns `existing: true` for a matching saved job without writing another row |
+| `run_scrape` | Start the shared runner using a keyword, location, and optional result limit for this run. Returns `started: false` with `reason: "already_running"` if the profile is busy |
+| `scrape_status` | Latest run status and completed/total search pairs |
+| `list_applications` | Canonical tracked jobs by default, or jobs matching an explicit status. Each attachment includes its tag, version, and Changed flag |
 | `list_resumes` | Metadata, optional snapshots |
 | `read_resume` | Metadata and text for a tag |
 | `fork_resume` | New tag pinned to a locked parent snapshot (locks the parent if needed); text defaults to the parent's |
 | `save_resume_text` | Save text for an unlocked tag |
 | `lock_resume` | Create or reuse a versioned snapshot |
+| `export_resume` | Text and suggested filename for the live tag or selected version. Includes the existing original PDF as base64 when the selected version still uses that PDF |
+| `list_cover_letters` | Metadata in a profile, optionally filtered by `job_id` |
+| `read_cover_letter` | Metadata and Markdown text for a tag's current or frozen version |
+| `create_cover_letter` | Create a cover letter with non-blank Markdown and optional metadata. Supplied job and resume references must exist in the target profile |
+| `save_cover_letter` | Save Markdown text and optional metadata for a tag |
+| `lock_cover_letter` | Freeze the current version as an immutable snapshot |
+| `export_cover_letter` | Exact live or frozen Markdown with the suggested filename. The current version number works before a snapshot exists |
 
-Status history and resume rules are those in [web.md](web.md).
+Status history, resume, and cover-letter rules are those in [web.md](web.md).
+
+The `tailor-resume` skill uses these tools to compare a job with candidate evidence and save a tailored fork when requested.
 
 ## Python query CLI and MCP fallback (read-only)
 

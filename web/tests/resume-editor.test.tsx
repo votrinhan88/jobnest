@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useState, type ComponentProps } from "react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
 import { ResumeEditor } from "@/features/resumes/ui/resume-editor";
+import { setupUserEvent, userEvent } from "@/tests/user-event";
 
 function renderEditor(props: Partial<ComponentProps<typeof ResumeEditor>> = {}) {
   function Harness() {
@@ -14,14 +15,10 @@ function renderEditor(props: Partial<ComponentProps<typeof ResumeEditor>> = {}) 
 
 let calls: { url: string; method: string; body?: unknown }[];
 let saveStatus: number;
-let modelAvailable: boolean;
-let convertReply: { status: number; body: unknown };
 
 beforeEach(() => {
   calls = [];
   saveStatus = 200;
-  modelAvailable = true;
-  convertReply = { status: 200, body: { text: "# Jane Doe\n\n## Skills\n\n- Built A" } };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -31,10 +28,6 @@ beforeEach(() => {
       calls.push({ url, method, body });
       if (url === "/api/profiles") return { ok: true, json: async () => ({ active: "alice" }) };
       if (url === "/api/profile-settings?profile=alice") return { ok: true, json: async () => ({ autosave: false }) };
-      if (url === "/api/resume-convert") {
-        if (method === "GET") return { ok: true, status: 200, json: async () => ({ available: modelAvailable }) };
-        return { ok: convertReply.status === 200, status: convertReply.status, json: async () => convertReply.body };
-      }
       if (method === "PUT") {
         return { ok: saveStatus === 200, status: saveStatus, json: async () => ({ version: 2, error: "disk full" }) };
       }
@@ -48,6 +41,105 @@ afterEach(() => {
 });
 
 describe("ResumeEditor", () => {
+  it("leaves no status row above the panes when the editor has no alert", async () => {
+    const { container } = renderEditor();
+    await screen.findByRole("textbox", { name: "Resume text editor" });
+    expect(container.querySelector(".resume-editor [aria-live]")).toBeNull();
+  });
+
+  describe("external changes", () => {
+    let remote: string;
+    let visible: boolean;
+    let checks: number;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      remote = "# Initial";
+      visible = true;
+      checks = 0;
+      vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visible ? "visible" : "hidden");
+      const fallback = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        if (input !== "/api/resumes/ai" || init?.method === "PUT") return fallback(input, init);
+        checks += 1;
+        const etag = JSON.stringify(remote);
+        if (new Headers(init?.headers).get("If-None-Match") === etag) return new Response(null, { status: 304 });
+        return Response.json({ meta: {}, text: remote }, { headers: { ETag: etag } });
+      });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    async function open() {
+      const view = renderEditor();
+      await act(async () => {});
+      return { ...view, editor: screen.getByRole("textbox", { name: "Resume text editor" }) };
+    }
+
+    it("applies a remote edit while clean", async () => {
+      const { editor } = await open();
+      remote = "# Remote";
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(editor).toHaveValue(remote);
+    });
+
+    it("preserves local edits until Reload is clicked", async () => {
+      const { editor } = await open();
+      fireEvent.change(editor, { target: { value: "# Local" } });
+      remote = "# Remote";
+      await act(async () => { window.dispatchEvent(new Event("focus")); });
+      expect(editor).toHaveValue("# Local");
+      expect(screen.getByText("Changed elsewhere")).toBeInTheDocument();
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Reload" })); });
+      expect(editor).toHaveValue(remote);
+    });
+
+    it("pauses while hidden and checks on visibility", async () => {
+      const { editor } = await open();
+      visible = false;
+      fireEvent(document, new Event("visibilitychange"));
+      remote = "# Remote";
+      await act(() => vi.advanceTimersByTimeAsync(12000));
+      expect(checks).toBe(1);
+      visible = true;
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      expect(editor).toHaveValue(remote);
+    });
+
+    it("keeps the autosave status when polling observes that save", async () => {
+      const fallback = vi.mocked(fetch).getMockImplementation()!;
+      vi.mocked(fetch).mockImplementation(async (input, init) => {
+        if (String(input).startsWith("/api/profile-settings")) return Response.json({ autosave: true });
+        if (init?.method === "PUT") remote = (JSON.parse(String(init.body)) as { text: string }).text;
+        return fallback(input, init);
+      });
+      const { editor } = await open();
+      fireEvent.change(editor, { target: { value: "# Local save" } });
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(screen.getByRole("status")).toHaveTextContent("Autosaved");
+      await act(() => vi.advanceTimersByTimeAsync(4000));
+      expect(screen.getByRole("status")).toHaveTextContent("Autosaved");
+    });
+
+    it("stops checking on unmount", async () => {
+      const { unmount } = await open();
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      expect(checks).toBe(2);
+      unmount();
+      window.dispatchEvent(new Event("focus"));
+      await act(() => vi.advanceTimersByTimeAsync(10000));
+      expect(checks).toBe(2);
+    });
+  });
+  it("opens a resume without checking for a model provider", async () => {
+    renderEditor();
+    await screen.findByRole("textbox", { name: "Resume text editor" });
+    expect(calls.map(({ url }) => url)).not.toContain("/api/resume-convert");
+  });
+
   it("reserves the editor panes while loading and retries a failed open", async () => {
     const impl = vi.mocked(fetch).getMockImplementation()!;
     let failedOpen = false;
@@ -75,7 +167,7 @@ describe("ResumeEditor", () => {
   });
 
   it("updates the preview while typing and shows unsaved changes", async () => {
-    const user = userEvent.setup();
+    const user = setupUserEvent();
     renderEditor();
     const editor = await screen.findByRole("textbox", { name: "Resume text editor" });
     expect(screen.getByRole("status")).toHaveTextContent("Saved");
@@ -86,7 +178,7 @@ describe("ResumeEditor", () => {
   });
 
   it("saves the text with PUT and reports the new version", async () => {
-    const user = userEvent.setup();
+    const user = setupUserEvent();
     const onSaved = vi.fn();
     renderEditor({ onSaved });
     const editor = await screen.findByRole("textbox", { name: "Resume text editor" });
@@ -99,7 +191,7 @@ describe("ResumeEditor", () => {
   });
 
   it("saves on Ctrl+S and blocks the browser save dialog", async () => {
-    const user = userEvent.setup();
+    const user = setupUserEvent();
     const onSaved = vi.fn();
     renderEditor({ onSaved });
     const editor = await screen.findByRole("textbox", { name: "Resume text editor" });
@@ -114,7 +206,7 @@ describe("ResumeEditor", () => {
   });
 
   it("saves on Cmd+S", async () => {
-    const user = userEvent.setup();
+    const user = setupUserEvent();
     renderEditor();
     const editor = await screen.findByRole("textbox", { name: "Resume text editor" });
     await user.type(editor, "!");
@@ -143,7 +235,7 @@ describe("ResumeEditor", () => {
 
   it("shows a save error and keeps the text", async () => {
     saveStatus = 500;
-    const user = userEvent.setup();
+    const user = setupUserEvent();
     renderEditor();
     const editor = await screen.findByRole("textbox", { name: "Resume text editor" });
     await user.type(editor, "!");
@@ -160,143 +252,4 @@ describe("ResumeEditor", () => {
     expect(screen.queryByRole("button", { name: "Fork" })).not.toBeInTheDocument();
   });
 
-  it("offers a print button for the preview", async () => {
-    const print = vi.fn();
-    vi.stubGlobal("print", print);
-    const user = userEvent.setup();
-    renderEditor();
-    await screen.findByRole("textbox", { name: "Resume text editor" });
-    await user.click(screen.getByRole("button", { name: "Export" }));
-    expect(print).toHaveBeenCalled();
-  });
-
-  describe("convert with a model", () => {
-    const open = () => renderEditor();
-
-    it("reserves a hidden slot while checking and removes it when unavailable", async () => {
-      const impl = vi.mocked(fetch).getMockImplementation()!;
-      let resolveCheck!: (res: unknown) => void;
-      vi.mocked(fetch).mockImplementation((input, init) => {
-        if (input === "/api/resume-convert" && (init?.method ?? "GET") === "GET") {
-          return new Promise<unknown>((resolve) => {
-            resolveCheck = resolve;
-          }) as Promise<Response>;
-        }
-        return impl(input, init);
-      });
-
-      open();
-      await screen.findByRole("textbox", { name: "Resume text editor" });
-      const reserved = document.querySelector('button[data-reserved="true"]');
-      expect(reserved).not.toBeNull();
-      expect(reserved).toHaveTextContent("Convert with model");
-      expect(reserved).toHaveAttribute("aria-hidden", "true");
-      expect(reserved).toBeDisabled();
-
-      resolveCheck({ ok: true, status: 200, json: async () => ({ available: false }) });
-      await waitFor(() => {
-        expect(document.querySelector('button[data-reserved="true"]')).toBeNull();
-        expect(document.querySelector('button[data-reserved]')).toBeNull();
-        expect(screen.queryByText("Convert with model")).not.toBeInTheDocument();
-      });
-    });
-
-    it("removes the reserved slot when the model check fails", async () => {
-      const impl = vi.mocked(fetch).getMockImplementation()!;
-      vi.mocked(fetch).mockImplementation((input, init) => {
-        if (input === "/api/resume-convert" && (init?.method ?? "GET") === "GET") {
-          return Promise.reject(new Error("network down"));
-        }
-        return impl(input, init);
-      });
-
-      open();
-      await screen.findByRole("textbox", { name: "Resume text editor" });
-      await waitFor(() => {
-        expect(document.querySelector('button[data-reserved]')).toBeNull();
-        expect(screen.queryByText("Convert with model")).not.toBeInTheDocument();
-      });
-    });
-
-    it("enables the convert button in place when the check resolves available", async () => {
-      const impl = vi.mocked(fetch).getMockImplementation()!;
-      let resolveCheck!: (res: unknown) => void;
-      vi.mocked(fetch).mockImplementation((input, init) => {
-        if (input === "/api/resume-convert" && (init?.method ?? "GET") === "GET") {
-          return new Promise<unknown>((resolve) => {
-            resolveCheck = resolve;
-          }) as Promise<Response>;
-        }
-        return impl(input, init);
-      });
-
-      open();
-      await screen.findByRole("textbox", { name: "Resume text editor" });
-      const reserved = document.querySelector('button[data-reserved="true"]');
-      expect(reserved).not.toBeNull();
-
-      resolveCheck({ ok: true, status: 200, json: async () => ({ available: true }) });
-      const button = await screen.findByRole("button", { name: "Convert with model" });
-      expect(button).toBeEnabled();
-      expect(button).toHaveAttribute("data-reserved", "false");
-    });
-
-    it("hides the button and removes its DOM slot when no model is set up", async () => {
-      modelAvailable = false;
-      open();
-      await screen.findByRole("textbox", { name: "Resume text editor" });
-      await waitFor(() => {
-        expect(screen.queryByText("Convert with model")).not.toBeInTheDocument();
-        expect(document.querySelector('button[data-reserved]')).toBeNull();
-      });
-    });
-
-    it("keeps the convert control and action row mounted through confirmation", async () => {
-      const user = userEvent.setup();
-      open();
-      const button = await screen.findByRole("button", { name: "Convert with model" });
-      const row = document.querySelector(".resume-convert-row");
-      expect(row).not.toBeNull();
-      await user.click(button);
-      expect(button).toBeDisabled();
-      expect(screen.getByRole("button", { name: "Send" }).closest(".resume-convert-row")).toBe(row);
-    });
-
-    it("shows the size and sends nothing until the user confirms", async () => {
-      const user = userEvent.setup();
-      open();
-      await user.click(await screen.findByRole("button", { name: "Convert with model" }));
-      expect(screen.getByText(/17 characters/)).toBeInTheDocument();
-      expect(calls.some((c) => c.url === "/api/resume-convert" && c.method === "POST")).toBe(false);
-
-      await user.click(screen.getByRole("button", { name: "Cancel" }));
-      expect(screen.queryByText(/17 characters/)).not.toBeInTheDocument();
-      expect(calls.some((c) => c.url === "/api/resume-convert" && c.method === "POST")).toBe(false);
-    });
-
-    it("replaces the text with the converted text as an unsaved change", async () => {
-      const user = userEvent.setup();
-      open();
-      await user.click(await screen.findByRole("button", { name: "Convert with model" }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
-
-      const editor = screen.getByRole("textbox", { name: "Resume text editor" });
-      await waitFor(() => expect(editor).toHaveValue("# Jane Doe\n\n## Skills\n\n- Built A"));
-      expect(screen.getByRole("status")).toHaveTextContent("Unsaved");
-      expect(calls).toContainEqual({ url: "/api/resume-convert", method: "POST", body: { text: "# Jane\n\n- Built A" } });
-      expect(calls.some((c) => c.method === "PUT")).toBe(false);
-    });
-
-    it("shows the error and keeps the text when the conversion fails", async () => {
-      const user = userEvent.setup();
-      convertReply = { status: 502, body: { error: "Overloaded" } };
-      open();
-      await user.click(await screen.findByRole("button", { name: "Convert with model" }));
-      await user.click(screen.getByRole("button", { name: "Send" }));
-
-      expect(await screen.findByRole("alert")).toHaveTextContent("Overloaded");
-      expect(screen.getByRole("textbox", { name: "Resume text editor" })).toHaveValue("# Jane\n\n- Built A");
-      expect(screen.getByRole("status")).toHaveTextContent("Saved");
-    });
-  });
 });

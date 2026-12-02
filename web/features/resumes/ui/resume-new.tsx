@@ -1,9 +1,12 @@
 "use client";
 
-import { type FormEvent, type KeyboardEvent, useState } from "react";
+import { type KeyboardEvent, useState } from "react";
 import type { ResumeMeta } from "@/shared/types/resumes/meta-store";
 import { RESUME_TEMPLATE } from "@/features/resumes/lib/template";
 import { isValidTag } from "@/shared/lib/tag";
+import { DocumentCreateActions, DocumentField } from "@/shared/ui/document-workspace";
+import { useDocumentCreate } from "@/shared/ui/use-document-create";
+import { documentErrorText } from "@/shared/ui/use-document-draft";
 import { TogglePill } from "@/shared/ui/toggle-pill";
 
 type Source = "template" | "fork" | "file";
@@ -19,24 +22,24 @@ function defaultTag(existing: string[]): string {
 
 export function ResumeNew({
   resumes,
+  initialTag = "",
   onCancel,
   onCreated,
 }: {
   resumes: ResumeMeta[];
+  initialTag?: string;
   onCancel: (() => void) | null;
   onCreated: (tag: string, edit: boolean) => Promise<void> | void;
 }) {
   const tags = resumes.map((item) => item.tag);
   const [source, setSource] = useState<Source>("template");
-  const [tag, setTag] = useState(() => defaultTag(tags));
+  const [tag, setTag] = useState(() => initialTag || defaultTag(tags));
   const [file, setFile] = useState<File | null>(null);
   const [copyFrom, setCopyFrom] = useState(tags[0] ?? "");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const exists = tags.includes(tag);
   const valid = isValidTag(tag);
-  const ready = valid && !exists && !busy && (source !== "file" || file !== null) && (source !== "fork" || copyFrom !== "");
+  const ready = valid && !exists && (source !== "file" || file !== null) && (source !== "fork" || copyFrom !== "");
   const options: { value: Source; label: string }[] = [
     { value: "template", label: "Template" },
     ...(tags.length > 0 ? [{ value: "fork" as const, label: "Fork" }] : []),
@@ -45,7 +48,7 @@ export function ResumeNew({
 
   function choose(next: Source) {
     setSource(next);
-    setError(null);
+    clearError();
     if (next === "fork" && tag === defaultTag(tags)) setTag(`${copyFrom}-copy`);
   }
 
@@ -70,12 +73,7 @@ export function ResumeNew({
     return res?.ok ? ((await res.json()) as { text: string | null }).text : null;
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!ready) return;
-    setBusy(true);
-    setError(null);
-
+  async function create() {
     const body = new FormData();
     body.set("tag", tag);
     if (source === "file" && file) {
@@ -83,24 +81,18 @@ export function ResumeNew({
     } else {
       const text =
         source === "template" ? RESUME_TEMPLATE : await readCopy();
-      if (!text) {
-        setBusy(false);
-        setError("The resume text could not be read.");
-        return;
-      }
+      if (!text) return "The resume text could not be read.";
       body.set("text", text);
       if (source === "fork") body.set("parent", copyFrom);
     }
 
     const res = await fetch("/api/resumes", { method: "POST", body }).catch(() => null);
-    setBusy(false);
-    if (!res?.ok) {
-      const data = (await res?.json().catch(() => ({}))) as { error?: string } | undefined;
-      setError(data?.error ?? IMPORT_FAILED);
-      return;
-    }
+    if (!res?.ok) return documentErrorText(res, IMPORT_FAILED);
     await onCreated(tag, source !== "file");
+    return null;
   }
+
+  const { busy, error, clearError, submit } = useDocumentCreate(create, IMPORT_FAILED, ready);
 
   return (
     <form className="resume-card resume-new" onSubmit={submit}>
@@ -123,42 +115,30 @@ export function ResumeNew({
 
       <div className="resume-new-slot">
       {source === "file" && (
-        <label className="form-field">
-          <span className="form-label">Resume file</span>
+        <DocumentField label="Resume file">
           <input type="file" accept=".pdf,.tex,.md,.txt" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        </label>
+        </DocumentField>
       )}
 
       {source === "fork" && (
-        <label className="form-field">
-          <span className="form-label">Fork of</span>
+        <DocumentField label="Fork of">
           <select className="input input--sm" value={copyFrom} onChange={(e) => chooseCopy(e.target.value)}>
             {tags.map((name) => (
               <option key={name} value={name}>{name}</option>
             ))}
           </select>
-        </label>
+        </DocumentField>
       )}
       </div>
 
-      <label className="form-field">
-        <span className="form-label">Tag</span>
+      <DocumentField label="Tag">
         <input className="input input--sm" value={tag} onChange={(e) => setTag(e.target.value)} />
-      </label>
+      </DocumentField>
       <p className="hint resume-new-note" role="status">
         {exists ? "Tag already exists." : tag !== "" && !valid ? "Use lowercase letters, numbers and hyphens." : ""}
       </p>
 
-      <div className="resume-actions">
-        <button type="submit" className="btn btn-primary" disabled={!ready}>
-          Create
-        </button>
-        {onCancel && (
-          <button type="button" className="btn btn-secondary btn-sm" onClick={onCancel}>
-            Cancel
-          </button>
-        )}
-      </div>
+      <DocumentCreateActions disabled={!ready || busy} onCancel={onCancel} />
       <div className="resume-new-error">
         {error && <div role="alert" className="alert alert-error">{error}</div>}
       </div>

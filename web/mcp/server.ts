@@ -1,5 +1,5 @@
 import readline from "readline";
-import { McpToolError, type McpContext } from "./context";
+import { McpToolError, type McpContext, type McpInputSchema } from "./context";
 import { getTool, listToolSchemas } from "./registry";
 
 export const PROTOCOL_VERSION = "2024-11-05";
@@ -25,6 +25,26 @@ export interface JsonRpcResponse {
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function validateToolArguments(args: Record<string, unknown>, schema: McpInputSchema): void {
+  for (const key of schema.required ?? []) {
+    if (!Object.hasOwn(args, key)) throw new McpToolError("invalid_argument", `${key} is required`);
+  }
+  for (const [key, value] of Object.entries(args)) {
+    if (!Object.hasOwn(schema.properties, key)) {
+      if (!schema.additionalProperties) throw new McpToolError("invalid_argument", `Unknown argument: ${key}`);
+      continue;
+    }
+    const { type } = schema.properties[key];
+    const allowed = Array.isArray(type) ? type : [type];
+    const matches = allowed.some((expected) => {
+      if (expected === "integer") return Number.isInteger(value);
+      if (expected === "null") return value === null;
+      return typeof value === expected;
+    });
+    if (!matches) throw new McpToolError("invalid_argument", `${key} must be of type ${allowed.join(" or ")}`);
+  }
 }
 
 function errorResponse(id: string | number | null, code: number, message: string): JsonRpcResponse {
@@ -96,6 +116,7 @@ export class JobNestMcpServer {
 
     const args = (params.arguments as Record<string, unknown> | undefined) ?? {};
     try {
+      validateToolArguments(args, tool.inputSchema);
       const result = await tool.handler(args, this.ctx);
       return {
         jsonrpc: "2.0",

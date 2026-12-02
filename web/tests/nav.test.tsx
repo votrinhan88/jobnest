@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+
 
 vi.mock("next/navigation", () => ({ usePathname: () => "/jobs", useRouter: () => ({ push: vi.fn() }) }));
 
 import { Nav } from "@/shared/ui/nav";
+import { userEvent } from "@/tests/user-event";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,7 +24,7 @@ describe("Nav", () => {
     expect(menu).toHaveFocus();
   });
 
-  it("puts Resume between Jobs and Applications and Profile last", () => {
+  it("puts Resume and Cover letter between Jobs and Applications and Profile last", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json([])));
     render(<Nav activeProfile="alice" />);
     expect(screen.getAllByText("JobNest", { exact: true })).toHaveLength(2);
@@ -32,6 +33,7 @@ describe("Nav", () => {
       "/scrape",
       "/jobs",
       "/resume",
+      "/cover-letters",
       "/applications",
       "/archived",
       "/statistics",

@@ -14,6 +14,7 @@ export const webSource = (rel: string) => normalize(readFileSync(path.resolve(we
 export const allCss = normalize(
   [
     readFileSync(path.resolve(webRoot, "app/globals.css"), "utf8"),
+    webSource("shared/ui/document-workspace.css"),
     ...readdirSync(dir)
       .filter((name) => name.endsWith(".css"))
       .map((name) => readFileSync(path.join(dir, name), "utf8")),

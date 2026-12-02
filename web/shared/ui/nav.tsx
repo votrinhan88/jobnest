@@ -13,6 +13,7 @@ const NAV_ITEMS = [
   { label: "Scrape", href: "/scrape" },
   { label: "Jobs", href: "/jobs" },
   { label: "Resume", href: "/resume" },
+  { label: "Cover letter", href: "/cover-letters" },
   { label: "Applications", href: "/applications" },
   { label: "Archived", href: "/archived" },
   { label: "Statistics", href: "/statistics" },

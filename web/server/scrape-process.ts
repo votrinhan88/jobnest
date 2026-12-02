@@ -1,13 +1,12 @@
 import "server-only";
+import { repoRoot } from "@/server/repo-root";
 import type { ChildProcess } from "child_process";
 import { existsSync, readFileSync, statSync } from "fs";
 import path from "path";
 import { isProcessAlive } from "@/server/file-ops";
-import { jobsCsvPath } from "@/server/profile";
+import { jobsCsvPath } from "@/server/profile-paths";
 import { readScrapeStatus } from "@/server/scrape-status";
 
-export const REPO_ROOT = path.resolve(process.cwd(), "..");
-const PYTHONW = path.join(REPO_ROOT, ".venv", "Scripts", "pythonw.exe");
 export const CORRUPT_LOCK_GRACE_MS = 5_000;
 
 export type CancelResult = { status: "cancelled" } | { status: 409 | 500; error: string };
@@ -33,8 +32,9 @@ export const finishListeners = (processState.jobnestFinishListeners ??= []);
 
 export function scrapeCommand(args: string[]) {
   // pythonw is a GUI subsystem binary, so Windows never allocates a console for it.
-  if (process.platform === "win32" && existsSync(PYTHONW)) {
-    return { command: PYTHONW, commandArgs: ["main.py", ...args] };
+  const pythonw = path.join(repoRoot(), ".venv", "Scripts", "pythonw.exe");
+  if (process.platform === "win32" && existsSync(pythonw)) {
+    return { command: pythonw, commandArgs: ["main.py", ...args] };
   }
   return { command: "uv", commandArgs: ["run", "python", "main.py", ...args] };
 }

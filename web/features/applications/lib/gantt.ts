@@ -52,6 +52,90 @@ function segmentsFrom(points: Point[], now: number): GanttSegment[] {
   return segments.filter((s) => s.status !== "" && s.end >= s.start);
 }
 
+export const DAY_MS = 24 * 60 * 60 * 1000;
+export const MIN_PX_PER_DAY = 4;
+
+export type GanttRange = "30d" | "90d" | "all";
+
+export const GANTT_RANGES: readonly { value: GanttRange; label: string }[] = [
+  { value: "30d", label: "30d" },
+  { value: "90d", label: "90d" },
+  { value: "all", label: "All" },
+];
+
+export interface GanttScale {
+  pxPerDay: number;
+  trackWidth: number;
+  days: number;
+  overflows: boolean;
+}
+
+export interface RangedGanttData {
+  rows: GanttRow[];
+  start: number;
+  end: number;
+}
+
+export function mondayOnOrBefore(ms: number): number {
+  const d = new Date(ms);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.getTime();
+}
+
+export function computeGanttScale({
+  containerWidth,
+  labelWidth,
+  padding,
+  days,
+  minPxPerDay = MIN_PX_PER_DAY,
+}: {
+  containerWidth: number;
+  labelWidth: number;
+  padding: number;
+  days: number;
+  minPxPerDay?: number;
+}): GanttScale {
+  const safeDays = Math.max(1, days);
+  const available = Math.max(0, containerWidth - labelWidth - padding);
+  const rawPxPerDay = available / safeDays;
+  const pxPerDay = Math.max(minPxPerDay, rawPxPerDay);
+  const trackWidth = Math.max(available, safeDays * minPxPerDay);
+  const overflows = trackWidth > available;
+  return { pxPerDay, trackWidth, days: safeDays, overflows };
+}
+
+export function applyGanttRange(data: GanttData, range: GanttRange): RangedGanttData | null {
+  if (data.rows.length === 0 || data.min === null || data.max === null) return null;
+
+  const minFloor = mondayOnOrBefore(data.min);
+  const rangeDays = range === "30d" ? 30 : range === "90d" ? 90 : null;
+  const start = rangeDays === null ? minFloor : Math.max(minFloor, data.max - rangeDays * DAY_MS);
+  const end = Math.max(data.max, start + 7 * DAY_MS);
+
+  const rows: GanttRow[] = [];
+  for (const row of data.rows) {
+    const segments: GanttSegment[] = [];
+    for (const seg of row.segments) {
+      const overlaps =
+        seg.start === seg.end
+          ? seg.start >= start && seg.start <= end
+          : seg.end > start && seg.start < end;
+      if (!overlaps) continue;
+      segments.push({
+        status: seg.status,
+        start: Math.max(seg.start, start),
+        end: Math.min(seg.end, end),
+      });
+    }
+    if (segments.length > 0) {
+      rows.push({ ...row, segments });
+    }
+  }
+
+  return { rows, start, end };
+}
+
 export function buildGanttRows(log: StatusLogEntry[], jobs: Job[], now: number): GanttData {
   const byJob = new Map<string, StatusLogEntry[]>();
   for (const entry of log) {

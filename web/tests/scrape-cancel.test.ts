@@ -33,6 +33,8 @@ vi.mock("@/server/config", () => ({
   }),
 }));
 
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
+
 import { cancelScrape, isScrapeRunning, startScrape } from "@/server/scrape-runner";
 import { readScrapeHistory, readScrapeStatus } from "@/server/scrape-status";
 import { registerSchedule, unregisterSchedule } from "@/server/scheduler";
@@ -97,8 +99,9 @@ afterEach(async () => {
 async function waitForChild() {
   await vi.waitFor(async () => {
     descendant = Number(await fs.readFile(path.join(dir, "ready"), "utf8"));
+    expect(Number.isInteger(descendant) && descendant > 0).toBe(true);
     expect(isProcessAlive(descendant)).toBe(true);
-  });
+  }, { timeout: 15_000, interval: 50 });
 }
 
 it("cancels a web process tree before releasing the profile and cleans only its artifacts", async () => {

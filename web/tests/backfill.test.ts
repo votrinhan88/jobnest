@@ -23,7 +23,7 @@ vi.mock("fs/promises", async () => {
   const mocked = { ...actual, ...fsMock };
   return { ...mocked, default: mocked };
 });
-vi.mock("@/server/profile", () => ({ jobsCsvPath: () => "/tmp/jobs.csv", backfillStatePath: () => "/tmp/backfill_state.json", backfillLogPath: () => "/tmp/backfill.log", listProfiles: vi.fn() }));
+vi.mock("@/server/profile-paths", () => ({ jobsCsvPath: () => "/tmp/jobs.csv", backfillStatePath: () => "/tmp/backfill_state.json", backfillLogPath: () => "/tmp/backfill.log", listProfiles: vi.fn() }));
 vi.mock("@/server/config", () => ({ readConfig }));
 vi.mock("@/server/scrape-process", () => ({
   isScrapeRunning,

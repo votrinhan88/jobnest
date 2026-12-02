@@ -13,16 +13,15 @@ __pycache__/
 
 # Profile data (user-specific, not committed)
 data/
-/resumes/
 
 # Next.js
 web/.next/
+web/AGENTS.md
+web/CLAUDE.md
 web/node_modules/
 /.pnpm-store/
 
-# Claude Code adapter: only .claude/CLAUDE.md is tracked; skill links come from the sync script in .agents/skills/sync-harness-setup/scripts/
+# Agents
+.agents/plans/
 .claude/*
 !.claude/CLAUDE.md
-
-# Session handoff, local only
-.agents/HANDOFF.md

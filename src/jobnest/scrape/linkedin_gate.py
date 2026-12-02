@@ -8,8 +8,6 @@ import logging
 import threading
 import time
 
-import jobspy.linkedin as linkedin
-
 LOG_NAME = "jobnest.linkedin_gate"
 log = logging.getLogger(LOG_NAME)
 
@@ -83,6 +81,8 @@ class AdaptiveGate:
 
 
 def install(gate=None):
+    import jobspy.linkedin as linkedin
+
     base = linkedin.RequestsRotating
     if getattr(base, _GATE_ATTR, None) is not None:
         return getattr(base, _GATE_ATTR)

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import json
 import os
 import re
@@ -5,11 +7,19 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from threading import Lock
-
-from geopy.geocoders import Nominatim
+from typing import TYPE_CHECKING
 
 from jobnest import paths
 from jobnest.storage.atomic_write import write_json
+
+if TYPE_CHECKING:
+    from geopy.geocoders import Nominatim as NominatimClient
+
+
+def Nominatim(**kwargs) -> NominatimClient:
+    from geopy.geocoders import Nominatim as client
+
+    return client(**kwargs)
 
 _DEFAULT_DATA_DIR = str(paths.data_dir())
 _DEFAULT_GEOCACHE_PATH = os.path.join(_DEFAULT_DATA_DIR, ".geocache.json")
@@ -116,7 +126,7 @@ class Geocoder:
     def _geocode_one(
         self,
         loc: str,
-        geolocator: Nominatim,
+        geolocator: NominatimClient,
         rate_lock: Lock,
         country_hint: str | None = None,
         last_request: list[float] | None = None,
@@ -143,7 +153,7 @@ class Geocoder:
     def _region_one(
         self,
         loc: str,
-        geolocator: Nominatim,
+        geolocator: NominatimClient,
         rate_lock: Lock,
         last_request: list[float] | None = None,
     ) -> tuple[str, str | None]:

@@ -2,7 +2,6 @@
 import logging
 import threading
 
-import jobspy.linkedin as linkedin
 import pytest
 
 from jobnest.scrape.linkedin_gate import AdaptiveGate, install
@@ -23,9 +22,11 @@ def make_gate(now=0.0, **kwargs):
 
 
 @pytest.fixture
-def restore_requests_class():
+def linkedin():
+    from jobspy import linkedin
+
     original = linkedin.RequestsRotating
-    yield
+    yield linkedin
     linkedin.RequestsRotating = original
 
 
@@ -135,7 +136,7 @@ class TestStepDown:
 
 class TestInstall:
     def test_429_then_200_returns_the_200_after_one_retry(
-        self, restore_requests_class, caplog
+        self, linkedin, caplog
     ):
         base = scripted_base([429, 200])
         linkedin.RequestsRotating = base
@@ -150,7 +151,7 @@ class TestInstall:
         assert gate.gap == 4
         assert "retry" in caplog.text.lower()
 
-    def test_429_then_429_returns_the_second_429(self, restore_requests_class):
+    def test_429_then_429_returns_the_second_429(self, linkedin):
         base = scripted_base([429, 429])
         linkedin.RequestsRotating = base
         gate, _, _ = make_gate()
@@ -160,7 +161,7 @@ class TestInstall:
 
         assert response.status_code == 429
 
-    def test_200_returns_at_once_without_sleeping(self, restore_requests_class):
+    def test_200_returns_at_once_without_sleeping(self, linkedin):
         base = scripted_base([200])
         linkedin.RequestsRotating = base
         gate, _, sleeps = make_gate()
@@ -171,7 +172,7 @@ class TestInstall:
         assert response.status_code == 200
         assert sleeps == []
 
-    def test_patching_twice_is_safe(self, restore_requests_class):
+    def test_patching_twice_is_safe(self, linkedin):
         base = scripted_base([200])
         linkedin.RequestsRotating = base
         gate, _, _ = make_gate()
@@ -180,7 +181,7 @@ class TestInstall:
 
         assert linkedin.RequestsRotating.__bases__ == (base,)
 
-    def test_exceptions_pass_through(self, restore_requests_class):
+    def test_exceptions_pass_through(self, linkedin):
         base = scripted_base([ConnectionError("reset")])
         linkedin.RequestsRotating = base
         gate, _, _ = make_gate()

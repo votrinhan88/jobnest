@@ -118,7 +118,9 @@ const ApplicationRow = memo(function ApplicationRow({
   actions: ReactNode;
 }) {
   const salary = formatCompactSalary(job);
+  const location = formatLocation(job) || "—";
   const appliedLabel = appliedAt ? formatPostedDate(appliedAt.slice(0, 10), currentYear) : "—";
+  const applied = appliedAt && appliedLabel !== "—" ? <time dateTime={appliedAt}>{appliedLabel}</time> : "—";
   const closed = isClosed(job.closed_at);
   const stale = !closed && isStale(job.last_seen_at);
   return (
@@ -129,9 +131,9 @@ const ApplicationRow = memo(function ApplicationRow({
         </button>
       </td>
       <td className="job-company-cell" data-label="Company">{job.company || "—"}</td>
-      <td className="job-detail job-location-cell" data-label="Location">{formatLocation(job) || "—"}</td>
+      <td className="job-detail job-location-cell" data-label="Location">{location}</td>
       <td className="job-detail applied-cell" data-label="Applied">
-        {appliedAt && appliedLabel !== "—" ? <time dateTime={appliedAt}>{appliedLabel}</time> : "—"}
+        {applied}
       </td>
       <td className="job-detail job-salary-cell" data-label="Salary">{salary || "—"}</td>
       <td className="job-status-cell" data-label="Status">
@@ -143,6 +145,9 @@ const ApplicationRow = memo(function ApplicationRow({
       </td>
       <td className="job-actions-cell" data-label="Actions">
         <div className="row-actions row-actions--end">{actions}</div>
+      </td>
+      <td className="application-mobile-meta" colSpan={COLUMNS.length + 1}>
+        Location: {location} · Applied: {applied} · Salary: {salary || "—"}
       </td>
     </tr>
   );
@@ -172,6 +177,32 @@ export function TableView({
 
   return (
     <div className="table-wrap table-wrap--cards">
+      <div className="applications-sort-bar">
+        <label className="applications-sort-label" htmlFor="applications-sort-select">Sort</label>
+        <select
+          id="applications-sort-select"
+          className="input applications-sort-select"
+          aria-label="Sort by"
+          value={sort.key}
+          onChange={(e) => {
+            const key = e.target.value as AppSortKey;
+            setSort({ key, dir: key === "applied" || key === "salary" ? "desc" : "asc" });
+          }}
+        >
+          {COLUMNS.map(({ key, label }) => (
+            <option key={key} value={key}>{label}</option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm applications-sort-dir"
+          aria-label={sort.dir === "asc" ? "Sort descending" : "Sort ascending"}
+          onClick={() => setSort((previous) => ({ ...previous, dir: previous.dir === "asc" ? "desc" : "asc" }))}
+        >
+          <SortIcon dir={sort.dir} />
+          <span>{sort.dir === "asc" ? "Asc" : "Desc"}</span>
+        </button>
+      </div>
       <table className="jobs-table jobs-table--cards jobs-table--compact applications-table">
         <thead>
           <tr>

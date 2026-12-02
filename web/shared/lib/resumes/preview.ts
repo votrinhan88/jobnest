@@ -59,6 +59,9 @@ export function parseResume(text: string): ResumeBlock[] {
 // A page holds this many CSS pixels of content: A4 height minus the 15.24 mm margins top and bottom.
 export const PAGE_CONTENT_PX = ((297 - 2 * 15.24) / 25.4) * 96;
 
+// A cover letter page keeps 20 mm margins top and bottom.
+export const LETTER_CONTENT_PX = ((297 - 40) / 25.4) * 96;
+
 export function resumeSegments(blocks: ResumeBlock[]): ResumeUnit[][] {
   const segments: ResumeUnit[][] = [];
   let current: ResumeUnit[] = [];
