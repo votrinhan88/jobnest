@@ -1,0 +1,641 @@
+/* ── Resume review page ─────────────────────────────────────────────────── */
+
+.review-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-bottom: var(--page-gap);
+}
+
+.review-title-block {
+  flex: 1 1 20rem;
+  min-width: 0;
+}
+
+.review-title {
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--app-ink);
+  overflow-wrap: break-word;
+}
+
+.review-company {
+  display: block;
+  font-size: var(--text-base);
+  font-weight: 400;
+  color: var(--app-ink-muted);
+}
+
+.review-posting-link {
+  display: inline-block;
+  margin-top: 2px;
+  font-size: var(--text-sm);
+  color: var(--app-accent);
+  text-decoration: none;
+}
+
+.review-posting-link:hover {
+  text-decoration: underline;
+}
+
+.review-resume-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.review-resume-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--app-ink-muted);
+}
+
+.review-resume-select {
+  width: auto;
+  min-width: 10rem;
+  max-width: 100%;
+}
+
+.review-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(22rem, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 16px;
+}
+
+.review-layout > * {
+  min-width: 0;
+}
+
+.review-viewer-col {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.review-report-col {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.review-report-col .disclosure {
+  margin-bottom: 0;
+}
+
+.review-report-col .disclosure summary:focus-visible,
+.review-viewer-col .resume-viewer :focus-visible {
+  outline-offset: -2px;
+}
+
+.review-job-desc {
+  padding: 12px 14px;
+  background: var(--app-panel);
+  color: var(--app-ink);
+  font-size: var(--text-md);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+
+.fit-report {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-panel);
+  font-size: var(--text-md);
+}
+
+.fit-match--loading {
+  min-height: 7.5rem;
+}
+
+.fit-panel-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--app-ink);
+}
+
+.fit-match-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fit-match-score {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--app-ink);
+}
+
+.fit-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--app-border);
+  overflow: hidden;
+}
+
+.fit-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--app-accent);
+}
+
+.fit-terms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--app-ink);
+  font-size: var(--text-sm);
+  overflow-wrap: break-word;
+}
+
+.fit-chip-list {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.fit-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: var(--text-xs);
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.fit-chip--matched {
+  border-color: color-mix(in srgb, var(--app-success-text) 25%, transparent);
+  background: var(--app-success-bg);
+  color: var(--app-success-text);
+}
+
+.fit-chip--missing {
+  border-color: color-mix(in srgb, var(--app-error-text) 25%, transparent);
+  background: var(--app-error-bg);
+  color: var(--app-error-text);
+}
+
+.fit-terms-toggle {
+  margin-left: 0;
+  font-size: var(--text-xs);
+  color: var(--app-accent);
+}
+
+.fit-report .fit-words,
+.fit-report .fit-list li {
+  overflow-wrap: break-word;
+}
+
+.fit-report .fit-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-base);
+}
+
+.fit-score-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--app-border);
+  background: var(--app-surface);
+  font-family: var(--app-mono);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.fit-req-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fit-verdict-counts {
+  font-size: var(--text-xs);
+  color: var(--app-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.fit-gap-list,
+.fit-rewrite-list {
+  list-style: none;
+  margin: 0;
+  padding-left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fit-gap-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  background: var(--app-surface);
+  overflow-wrap: break-word;
+}
+
+.fit-rewrite-btn {
+  min-width: 5.5rem;
+  text-align: center;
+}
+
+.fit-check-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fit-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--app-ink);
+  cursor: pointer;
+}
+
+.fit-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  color: var(--app-ink);
+}
+
+.fit-table th,
+.fit-table td {
+  padding: 8px 10px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--app-border);
+  overflow-wrap: break-word;
+}
+
+.fit-table th {
+  font-weight: 600;
+  color: var(--app-ink-muted);
+  white-space: nowrap;
+}
+
+.fit-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.verdict {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.verdict--strong {
+  background: var(--app-success-bg);
+  color: var(--app-success-text);
+  border-color: color-mix(in srgb, var(--app-success-text) 25%, transparent);
+}
+
+.verdict--partial {
+  background: var(--app-warning-bg);
+  color: var(--app-warning-text);
+  border-color: color-mix(in srgb, var(--app-warning-text) 25%, transparent);
+}
+
+.verdict--weak {
+  background: color-mix(in srgb, var(--app-warning-bg) 55%, var(--app-error-bg));
+  color: color-mix(in srgb, var(--app-warning-text) 55%, var(--app-error-text));
+  border-color: color-mix(in srgb, var(--app-error-text) 30%, transparent);
+  border-style: dashed;
+}
+
+.verdict--missing {
+  background: var(--app-error-bg);
+  color: var(--app-error-text);
+  border-color: color-mix(in srgb, var(--app-error-text) 25%, transparent);
+}
+
+.alert-warning {
+  background: var(--app-warning-bg);
+  color: var(--app-warning-text);
+  border-color: color-mix(in srgb, var(--app-warning-text) 25%, transparent);
+}
+
+.fit-rewrite {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  background: var(--app-surface);
+}
+
+.fit-rewrite-original {
+  color: var(--app-ink-muted);
+  text-decoration: line-through;
+  overflow-wrap: break-word;
+}
+
+.fit-rewrite-suggested {
+  color: var(--app-ink);
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 900px) {
+  .review-resume-control {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .review-resume-select {
+    flex: 1 1 10rem;
+  }
+
+  .review-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .review-viewer-col,
+  .review-report-col {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .review-layout .resume-viewer {
+    height: auto;
+    max-height: 75dvh;
+    overflow: auto;
+  }
+
+  .review-layout .resume-viewer .resume-sheet-frame {
+    height: auto;
+    max-height: 75dvh;
+  }
+
+  .review-layout .resume-frame {
+    height: 70dvh;
+    max-height: 75dvh;
+  }
+
+  .fit-table,
+  .fit-table tbody {
+    display: block;
+  }
+
+  .fit-table thead {
+    display: none;
+  }
+
+  .fit-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    padding: 12px;
+    border-bottom: 1px solid var(--app-border);
+  }
+
+  .fit-table tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  .fit-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding: 0;
+    border-bottom: none;
+  }
+
+  .fit-table td::before {
+    content: attr(data-label);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--app-ink-muted);
+  }
+}
+
+@media (max-width: 768px) {
+  .fit-check {
+    min-height: 44px;
+  }
+}
+
+.resume-new-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+}
+
+.resume-new-tab {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.resume-new-slot > .hint,
+.resume-new-note {
+  margin: 0;
+}
+
+.resume-new-note {
+  min-height: 1.6em;
+}
+
+.resume-new-error {
+  min-height: 44px;
+}
+
+.resume-new-dialog {
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.resume-new-dialog .resume-card {
+  border: none;
+  padding: 0;
+  background: transparent;
+}
+
+input[type="file"] {
+  color: var(--app-ink-muted);
+  font: inherit;
+  font-size: var(--text-md);
+}
+
+input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 6px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  background: var(--app-panel);
+  color: var(--app-ink);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+
+input[type="file"]::file-selector-button:hover {
+  background: var(--app-surface);
+  border-color: var(--app-ink-muted);
+}
+
+.resume-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-panel);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 28%);
+}
+
+.resume-popover .resume-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.resume-delete-options,
+.resume-delete-summary {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.resume-popover-input {
+  width: 220px;
+  max-width: none;
+}
+
+.resume-popover .alert {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: break-word;
+  margin: 0;
+}
+
+.resume-detail-head .resume-actions .btn {
+  min-height: 38px;
+}
+
+.resume-jobs-popover {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: min(320px, calc(100vw - 32px));
+  max-height: min(320px, calc(100dvh - 160px));
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.resume-jobs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.resume-jobs-link {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--app-ink);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.resume-jobs-link:hover,
+.resume-jobs-link:focus-visible {
+  background: var(--app-border);
+  outline-offset: -2px;
+}
+
+.resume-jobs-title {
+  font-weight: 500;
+  color: var(--app-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-jobs-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--app-ink-muted);
+  font-size: var(--text-xs);
+}
+
+.resume-jobs-empty {
+  margin: 0;
+  padding: 6px 10px;
+  color: var(--app-ink-muted);
+  font-size: var(--text-sm);
+}
+
+.fit-section--summary {
+  min-block-size: 6.5rem;
+  overflow-wrap: anywhere;
+}
+
+.fit-section--summary > .btn {
+  align-self: flex-start;
+}

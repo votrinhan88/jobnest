@@ -1,0 +1,268 @@
+/* ── Applications summary & table ───────────────────────────────────────── */
+
+.applications-summary {
+  font-variant-numeric: tabular-nums;
+}
+
+.applications-summary-value {
+  font-weight: 600;
+  color: var(--app-ink);
+}
+
+.applications-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.applications-table .job-title-cell {
+  width: 28%;
+  max-width: none;
+}
+
+.applications-table .job-company-cell {
+  width: 17%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.applications-table .job-location-cell {
+  width: 16%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.applications-table .applied-cell {
+  width: 11%;
+  white-space: nowrap;
+}
+
+.applications-table .job-salary-cell {
+  width: 13%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.applications-table .job-status-cell {
+  width: 7%;
+  white-space: nowrap;
+}
+
+.applications-table .job-actions-cell {
+  width: 8%;
+  white-space: nowrap;
+}
+
+.applications-table .job-link {
+  display: block;
+  width: 100%;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Gantt view (Applications) ──────────────────────────────────────────── */
+
+.gantt {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gantt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: var(--text-xs);
+  color: var(--app-ink-muted);
+}
+
+.gantt-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.gantt-scroll {
+  overflow-x: auto;
+  border: 1px solid color-mix(in srgb, var(--app-border) 60%, transparent);
+  border-radius: 8px;
+  background: var(--app-panel);
+}
+
+.gantt-grid {
+  --gantt-label: 220px;
+  min-width: calc(var(--gantt-label) + var(--gantt-width) + 24px);
+}
+
+.gantt-axis,
+.gantt-row {
+  display: grid;
+  grid-template-columns: var(--gantt-label) var(--gantt-width);
+  column-gap: 12px;
+  padding: 0 12px;
+}
+
+.gantt-axis {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  height: 34px;
+  align-items: center;
+  border-bottom: 1px solid color-mix(in srgb, var(--app-border) 60%, transparent);
+  background: var(--app-surface);
+  font-size: var(--text-sm);
+  color: var(--app-ink-muted);
+}
+
+.gantt-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gantt-row {
+  min-height: 44px;
+  align-items: center;
+  border-bottom: 1px solid color-mix(in srgb, var(--app-border) 45%, transparent);
+}
+
+.gantt-row:last-child {
+  border-bottom: none;
+}
+
+.gantt-label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 0;
+  background: var(--app-panel);
+}
+
+.gantt-label--axis {
+  background: var(--app-surface);
+  font-weight: 600;
+}
+
+.gantt-title {
+  font-size: var(--text-md);
+  font-weight: 500;
+  color: var(--app-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gantt-company {
+  font-size: var(--text-sm);
+  color: var(--app-ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gantt-track {
+  position: relative;
+  height: 100%;
+  min-height: 28px;
+}
+
+.gantt-tick {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  padding-left: 4px;
+  white-space: nowrap;
+  border-left: 1px solid color-mix(in srgb, var(--app-border) 50%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+
+.gantt-gridline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed color-mix(in srgb, var(--app-border) 40%, transparent);
+}
+
+.gantt-today-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1.5px solid color-mix(in srgb, var(--app-accent) 65%, transparent);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.gantt-today-label {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--app-panel);
+  border: 1px solid color-mix(in srgb, var(--app-accent) 40%, transparent);
+  color: var(--app-accent);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+  z-index: 2;
+}
+
+.gantt-bar {
+  position: absolute;
+  top: 50%;
+  height: 20px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  padding: 0 5px;
+  overflow: hidden;
+  border-radius: 4px;
+  box-sizing: border-box;
+  border: 1px solid transparent;
+}
+
+.gantt-bar-label {
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gantt-bar--shortlisted { background: color-mix(in srgb, var(--status-shortlisted) 10%, transparent); color: var(--status-shortlisted-text); border-color: color-mix(in srgb, var(--status-shortlisted) 25%, transparent); }
+.gantt-bar--applied { background: color-mix(in srgb, var(--status-applied) 10%, transparent); color: var(--status-applied-text); border-color: color-mix(in srgb, var(--status-applied) 25%, transparent); }
+.gantt-bar--interview { background: color-mix(in srgb, var(--status-interview) 10%, transparent); color: var(--status-interview-text); border-color: color-mix(in srgb, var(--status-interview) 25%, transparent); }
+.gantt-bar--offer { background: color-mix(in srgb, var(--status-offer) 10%, transparent); color: var(--status-offer-text); border-color: color-mix(in srgb, var(--status-offer) 25%, transparent); }
+.gantt-bar--accepted { background: color-mix(in srgb, var(--status-accepted) 10%, transparent); color: var(--status-accepted-text); border-color: color-mix(in srgb, var(--status-accepted) 25%, transparent); }
+.gantt-bar--rejected { background: color-mix(in srgb, var(--status-rejected) 10%, transparent); color: var(--status-rejected-text); border-color: color-mix(in srgb, var(--status-rejected) 25%, transparent); }
+.gantt-bar--skipped { background: color-mix(in srgb, var(--status-skipped) 10%, transparent); color: var(--status-skipped-text); border-color: color-mix(in srgb, var(--status-skipped) 25%, transparent); }
+
+@media (max-width: 768px) {
+  .gantt-grid {
+    --gantt-label: 140px;
+  }
+
+  .applications-table {
+    table-layout: auto;
+  }
+
+  .applications-table .job-title-cell,
+  .applications-table .job-company-cell,
+  .applications-table .job-location-cell,
+  .applications-table .applied-cell,
+  .applications-table .job-salary-cell,
+  .applications-table .job-status-cell,
+  .applications-table .job-actions-cell {
+    width: auto;
+  }
+}
+

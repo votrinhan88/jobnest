@@ -1,0 +1,93 @@
+/* ── App tokens ─────────────────────────────────────────────────────────── */
+
+:root {
+  color-scheme: light;
+  --app-ink: #26150e;
+  --app-ink-muted: #44291c;
+  --app-surface: #ceb093;
+  --app-panel: #ecd4be;
+  --app-border: #a07352;
+  --app-accent: #44291c;
+  --app-accent-hover: #26150e;
+  --app-success-bg: #f0fdf4;
+  --app-success-text: #166534;
+  --app-warning-bg: #fffbeb;
+  --app-warning-text: #b45309;
+  --app-error-bg: #fef2f2;
+  --app-error-text: #991b1b;
+
+  --status-shortlisted: light-dark(#1555e1, #2663eb);
+  --status-shortlisted-text: light-dark(#1b49ca, #93c5fd);
+  --status-applied: light-dark(#7630ec, #8243ee);
+  --status-applied-text: light-dark(#6a26d4, #c4b5fd);
+  --status-interview: light-dark(#935004, #da7706);
+  --status-interview-text: light-dark(#8c4107, #fcd34d);
+  --status-offer: light-dark(#5c616d, #6b7281);
+  --status-offer-text: light-dark(#3d424d, #d1d5db);
+  --status-accepted: light-dark(#046f4e, #059769);
+  --status-accepted-text: light-dark(#036247, #6ee7b7);
+  --status-rejected: light-dark(#be1f1f, #dc2727);
+  --status-rejected-text: light-dark(#a81919, #fca5a5);
+  --status-skipped: var(--app-ink-muted);
+  --status-skipped-text: var(--status-skipped);
+
+  --resume-lane-0: light-dark(#225eaf, #75a7ed);
+  --resume-lane-1: light-dark(#a7345f, #e379ac);
+  --resume-lane-2: light-dark(#236a3b, #6fbd83);
+  --resume-lane-3: light-dark(#8a4c0c, #dfa749);
+  --resume-lane-4: light-dark(#7742a0, #c595e4);
+  --resume-lane-5: light-dark(#196865, #62c0ba);
+
+  --app-nav-h: 48px;
+  --page-pad-y: 16px;
+  --page-pad-x: 24px;
+  --page-gap: 16px;
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 15px;
+  --text-xl: 16px;
+  --text-2xl: 18px;
+  --text-3xl: 20px;
+  --text-4xl: 28px;
+  --app-font: var(--font-inter), system-ui, sans-serif;
+  --app-mono: var(--font-jetbrains-mono), "Fira Mono", monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --app-ink: #d8c8b5;
+    --app-ink-muted: #bba991;
+    --app-surface: #1f1915;
+    --app-panel: #29211b;
+    --app-border: #88745d;
+    --app-accent: #bca487;
+    --app-accent-hover: #c9b49a;
+    --app-success-bg: #052e16;
+    --app-success-text: #86efac;
+    --app-warning-bg: #451a03;
+    --app-warning-text: #fcd34d;
+    --app-error-bg: #3b0a0a;
+    --app-error-text: #fca5a5;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --app-ink: #d8c8b5;
+  --app-ink-muted: #bba991;
+  --app-surface: #1f1915;
+  --app-panel: #29211b;
+  --app-border: #88745d;
+  --app-accent: #bca487;
+  --app-accent-hover: #c9b49a;
+  --app-success-bg: #052e16;
+  --app-success-text: #86efac;
+  --app-warning-bg: #451a03;
+  --app-warning-text: #fcd34d;
+  --app-error-bg: #3b0a0a;
+  --app-error-text: #fca5a5;
+}

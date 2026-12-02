@@ -1,0 +1,1157 @@
+/* ── Resume library ─────────────────────────────────────────────────────── */
+
+.resume-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 0;
+}
+
+.resume-main,
+.resume-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.resume-preview {
+  position: sticky;
+  top: 24px;
+}
+
+.resume-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-panel);
+}
+
+.resume-card .section-title {
+  margin: 0;
+}
+
+.resume-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.resume-library .input {
+  max-width: 100%;
+}
+
+.resume-item-info {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.resume-item-tag {
+  font-size: var(--text-base);
+  font-weight: 500;
+  color: var(--app-ink);
+}
+
+.resume-title-button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: text;
+}
+
+.resume-rename .input {
+  min-width: 200px;
+}
+
+.resume-detail-head .resume-rename .input {
+  grid-area: 1 / 1;
+  width: 0;
+  max-width: none;
+  min-width: 100%;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 0 1px 0 var(--app-accent);
+  color: var(--app-ink);
+  font: inherit;
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  line-height: normal;
+  outline: none;
+}
+
+.resume-rename-sizer {
+  display: inline-grid;
+  max-width: 100%;
+  font-size: var(--text-3xl);
+  font-weight: 600;
+}
+
+.resume-rename-sizer::after {
+  content: attr(data-value) " ";
+  grid-area: 1 / 1;
+  min-width: 2ch;
+  visibility: hidden;
+  white-space: pre;
+}
+
+.resume-detail-head .resume-item-info > .section-title,
+.resume-detail-head .resume-item-info > .resume-rename {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+}
+
+.resume-rename-error {
+  color: var(--app-error-text);
+}
+
+.resume-detail-head {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.resume-detail-head > .alert,
+.resume-detail-head > .resume-conflicts {
+  flex-basis: 100%;
+}
+
+.resume-detail-head .section-title {
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  color: var(--app-ink);
+}
+
+.page-content--editing {
+  padding-block: 8px;
+  padding-inline: 16px;
+}
+
+.resume-title-line {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.resume-detail-head:not(.resume-detail-head--editing) .resume-item-info {
+  max-width: 50%;
+}
+
+.resume-title-line--status {
+  align-items: center;
+  min-height: 40px;
+}
+
+.resume-title-line--status > .section-title {
+  min-width: 0;
+}
+
+.resume-title-line--status .resume-title-button {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-title-line--status > :not(.section-title) {
+  flex: none;
+}
+
+.resume-version {
+  flex: none;
+  color: var(--app-ink-muted);
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.resume-save-status {
+  inline-size: 7em;
+  height: 1.4em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-detail-head--editing {
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.resume-detail-head--editing .resume-actions {
+  margin-left: auto;
+}
+
+.resume-detail-head--editing .section-title {
+  font-size: var(--text-xl);
+}
+
+.resume-detail-head--editing .resume-item-info {
+  flex: 0 1 auto;
+  max-width: 50%;
+}
+
+.resume-detail-head--editing .btn.resume-back {
+  padding: 0;
+}
+
+.resume-detail-head--editing .resume-title-line {
+  min-height: 40px;
+  align-items: center;
+}
+
+.resume-detail-head--editing .resume-title-line > .section-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-detail-head--editing .resume-item-info > .resume-title-line > .section-title,
+.resume-detail-head--editing .resume-item-info > .resume-title-line > .resume-rename {
+  min-height: 28px;
+}
+
+.resume-detail-head--editing .btn {
+  min-height: 28px;
+  padding: 2px 10px;
+  font-size: var(--text-sm);
+}
+
+.resume-detail-head--editing .resume-menu-button {
+  font-size: var(--text-xl);
+  padding-inline: 8px;
+}
+
+.resume-confirm {
+  width: min(360px, calc(100vw - 32px));
+  padding: 20px;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.resume-confirm-title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  color: var(--app-ink);
+}
+
+.resume-back svg {
+  flex: none;
+}
+
+.resume-back {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.resume-bar-slot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.autosave-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--text-sm);
+  color: var(--app-ink-muted);
+  white-space: nowrap;
+}
+
+.resume-menu-button[data-badge="true"] {
+  position: relative;
+}
+
+.resume-menu-button[data-badge="true"]::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--app-accent);
+}
+
+.resume-workspace--editing {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.resume-workspace--editing .resume-preview {
+  position: static;
+}
+
+.resume-menu {
+  position: relative;
+}
+
+.resume-menu-button {
+  font-size: var(--text-2xl);
+  line-height: 1;
+  padding-inline: 10px;
+}
+
+.resume-menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  width: min(12rem, calc(100vw - 32px));
+  padding: 4px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-panel);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+}
+
+.resume-menu-item {
+  display: block;
+  padding: 6px 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-ink);
+  font-family: var(--app-font);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.resume-menu-item:hover:not(:disabled),
+.resume-menu-item:focus-visible:not(:disabled) {
+  background: var(--app-border);
+}
+
+.resume-menu-item:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.resume-menu-item--danger {
+  color: var(--app-error-text);
+}
+
+.resume-item-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--app-border);
+}
+
+.resume-text {
+  margin: 0;
+  padding: 16px;
+  max-height: 80vh;
+  max-height: 80dvh;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--app-mono);
+  font-size: var(--text-md);
+  line-height: 1.6;
+  color: var(--app-ink);
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-panel);
+}
+
+.resume-frame,
+.resume-viewer {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(100vh - 150px);
+  height: calc(100dvh - 150px);
+  margin: 0;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-panel);
+}
+
+.resume-preview .resume-frame,
+.resume-preview .resume-viewer {
+  border-color: color-mix(in srgb, var(--app-border) 45%, transparent);
+}
+
+.resume-viewer {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.resume-viewer .resume-sheet-frame {
+  height: 100%;
+  max-height: none;
+  border-radius: 0;
+}
+
+.resume-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.resume-editor-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.resume-editor button[data-reserved="true"],
+.resume-bar-slot button[data-reserved="true"] {
+  visibility: hidden;
+}
+
+.resume-convert-row {
+  flex: 0 0 2.25rem;
+  overflow: auto;
+}
+
+.resume-convert-row .btn {
+  flex: none;
+}
+
+.resume-convert-row .fit-words {
+  min-width: 0;
+}
+
+.resume-editor-error {
+  color: var(--app-error-text);
+  overflow-wrap: anywhere;
+}
+
+.resume-editor-placeholder {
+  border: 1px solid var(--app-border);
+  border-radius: 4px;
+  padding: 12px;
+}
+
+.resume-editor .resume-editor-panes > .resume-sheet-frame {
+  height: calc(100vh - 200px);
+  height: calc(100dvh - 200px);
+}
+
+@media (max-width: 540px) {
+  .resume-detail-head--editing {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .resume-detail-head--editing .resume-item-info {
+    max-width: none;
+  }
+
+  .resume-detail-head--editing > .resume-actions {
+    grid-column: 1 / -1;
+    margin-left: 0;
+  }
+}
+
+.resume-editor-bar .save-state {
+  margin-right: auto;
+}
+
+.resume-editor-panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.resume-editor .resume-editor-input {
+  min-height: calc(100vh - 200px);
+  min-height: calc(100dvh - 200px);
+  max-height: none;
+  font-family: var(--app-mono);
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+/* Computer Modern, the LaTeX default (cmr10), from KaTeX (MIT, fonts OFL). */
+@font-face {
+  font-family: "Computer Modern";
+  src: url("/fonts/KaTeX_Main-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Computer Modern";
+  src: url("/fonts/KaTeX_Main-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Computer Modern";
+  src: url("/fonts/KaTeX_Main-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Computer Modern";
+  src: url("/fonts/KaTeX_Main-BoldItalic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: block;
+}
+
+/* Each page is an A4 sheet in the preview and one PDF page in the export. The same page boxes are used in both,
+   so the preview and the exported PDF break at the same places. Values come from measuring the reference PDF (pdfTeX, 9.96 pt body). */
+.resume-sheet-frame {
+  max-height: calc(100vh - 200px);
+  max-height: calc(100dvh - 200px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-border) transparent;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--app-border) 45%, var(--app-surface));
+}
+
+/* The inset matches the 6px scrollbar in base.css, so the pages sit evenly between the frame edges. */
+.resume-pages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+}
+
+.resume-page {
+  box-sizing: border-box;
+  width: 210mm;
+  height: 297mm;
+  padding: 15.24mm;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #fff;
+  color: #000;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 18%);
+}
+
+.resume-sheet {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  color: #000;
+  font-family: "Computer Modern", "Latin Modern Roman", "Times New Roman", serif;
+  font-size: 9.96pt;
+  line-height: 1.2;
+  text-align: justify;
+  /* Ligatures such as fi can extract from a PDF as one odd symbol, so an ATS misreads the word. */
+  font-variant-ligatures: none;
+}
+
+/* The wrapper keeps a block's own margins inside it, so a measured block height is also its height on a page. */
+.resume-block { display: flow-root; }
+
+.resume-sheet h2,
+.resume-sheet h3,
+.resume-sheet strong { font-weight: 700; }
+.resume-sheet code { font-family: "Courier New", monospace; font-size: 1em; font-weight: inherit; background: none; padding: 0; }
+.resume-sheet h1 { margin: 0 0 6pt; font-weight: 400; font-size: 24.79pt; line-height: 1.1; text-align: center; }
+.resume-block--contact > p { margin: 0; font-size: 8.97pt; text-align: center; }
+.resume-sheet h2 { margin: 12pt 0 3.7pt; padding-bottom: 1.3pt; border-bottom: 0.4pt solid #000; font-size: 11.96pt; text-transform: uppercase; }
+.resume-sheet h3 { margin: 5.97pt 0 0; font-size: 9.96pt; text-align: left; }
+.resume-block--h2 + .resume-block--h3 > h3 { margin-top: 0; }
+.resume-sheet p { margin: 0; }
+.resume-sheet ul { margin: 1.99pt 0 0; padding-left: 14.94pt; list-style: none; }
+.resume-sheet li { position: relative; }
+.resume-sheet li + li { margin-top: 1.99pt; }
+.resume-sheet li::before { content: "\2022"; position: absolute; left: -9.96pt; }
+/* Each bullet is its own wrapper, so the gap between bullets is padding on the wrapper. */
+.resume-block--list-cont { padding-top: 1.99pt; }
+.resume-block--list-cont > ul { margin-top: 0; }
+/* The reference PDF draws links blue with no underline. */
+.resume-link { color: #0000ff; text-decoration: none; }
+.resume-line { display: block; }
+.resume-contact-item { white-space: nowrap; }
+.resume-contact-sep { margin: 0 0.5em; }
+.resume-contact-icon { display: inline-block; width: 0.95em; height: 0.95em; margin-right: 0.3em; vertical-align: -0.12em; }
+.resume-row { display: flex; justify-content: space-between; gap: 12pt; text-align: left; }
+.resume-row-end { flex: none; text-align: right; }
+.resume-sheet h3 .resume-row-end { font-weight: 700; }
+.resume-sheet h2 .resume-row-end { font-size: 9.96pt; font-weight: 400; text-transform: none; }
+.resume-sheet h1,
+.resume-sheet h2,
+.resume-sheet h3 { break-after: avoid; }
+.resume-sheet li,
+.resume-sheet p { orphans: 3; widows: 3; }
+
+@media (min-width: 700px) {
+  .resume-editor-panes {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
+
+  /* The app shell is a fixed-height scroller. In print its overflow would keep only the first page of the sheet.
+     Hide every box that does not hold the sheet, and collapse the boxes above it so the sheet starts on page 1. */
+  body *:not(:has(.resume-sheet)):not(.resume-sheet):not(.resume-sheet *) {
+    display: none;
+  }
+
+  .app-shell,
+  .app-main,
+  .page-content,
+  .resume-workspace,
+  .resume-preview,
+  .resume-editor,
+  .resume-editor-panes,
+  .resume-viewer {
+    display: contents;
+  }
+
+  .resume-sheet-frame {
+    display: contents;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .resume-pages {
+    display: block;
+    margin: 0;
+    padding: 0;
+    zoom: 1 !important;
+  }
+
+  .resume-page {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    break-inside: avoid;
+    overflow: hidden;
+  }
+
+  .resume-page + .resume-page {
+    break-before: page;
+  }
+
+  .resume-sheet {
+    zoom: 1 !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .resume-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .resume-preview {
+    position: static;
+  }
+}
+
+
+.resume-graph-scroll {
+  overflow-x: hidden;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-panel);
+  padding: 0;
+}
+
+.resume-graph {
+  min-width: 0;
+}
+
+.resume-graph-head,
+.resume-graph-row {
+  display: grid;
+  grid-template-columns: var(--graph-width) minmax(0, 1fr) 88px 40px;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.resume-graph-head {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--app-border);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--app-ink-muted);
+}
+
+.resume-graph-body {
+  position: relative;
+}
+
+.resume-graph-lanes {
+  position: absolute;
+  top: 0;
+  left: 10px;
+  pointer-events: none;
+}
+
+.resume-graph-edge {
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.resume-graph-dot {
+  stroke: var(--app-panel);
+  stroke-width: 1.5;
+}
+
+.resume-graph-dot--selected {
+  stroke: var(--app-ink);
+}
+
+.resume-graph-row {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--row-height);
+  padding: 0 10px 0 7px;
+  border: 0;
+  border-left: 3px solid transparent;
+  background: none;
+  color: var(--app-ink);
+  font-family: var(--app-font);
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.resume-graph-row:hover {
+  background: color-mix(in srgb, var(--app-accent) 10%, var(--app-panel));
+}
+
+.resume-graph-row:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: -2px;
+}
+
+.resume-graph-row--selected {
+  border-left-color: var(--app-accent);
+  background: color-mix(in srgb, var(--app-accent) 22%, var(--app-panel));
+}
+
+.resume-graph-row--selected:hover {
+  background: color-mix(in srgb, var(--app-accent) 26%, var(--app-panel));
+}
+
+.resume-graph-tag {
+  min-width: 0;
+  color: var(--app-ink);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-graph-meta {
+  color: var(--app-ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.resume-outdated {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: var(--app-accent);
+  vertical-align: super;
+}
+
+.resume-trash {
+  margin-top: 8px;
+}
+
+.resume-trash-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 6em 6.5rem;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--app-border);
+  font-size: var(--text-base);
+}
+
+.resume-trash-row:hover {
+  background-color: color-mix(in srgb, var(--app-accent) 8%, var(--app-surface));
+}
+
+.resume-trash-names {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.resume-trash-time {
+  white-space: nowrap;
+}
+
+.resume-trash-action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.resume-trash-restore {
+  padding: 2px 8px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--app-ink-muted);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.resume-trash-restore:hover {
+  border-color: var(--app-accent);
+  color: var(--app-accent);
+}
+
+.resume-trash-restore:focus-visible {
+  border-color: var(--app-accent);
+  color: var(--app-accent);
+}
+
+.lock-button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.resume-version-select {
+  height: 32px;
+  padding: 0 6px 0 10px;
+  font-size: var(--text-md);
+}
+
+.lock-button[data-state="locked"] {
+  border-color: color-mix(in srgb, #dc2626 35%, transparent);
+  background-color: color-mix(in srgb, #dc2626 12%, transparent);
+}
+
+.lock-button[data-state="unlocked"] {
+  border-color: color-mix(in srgb, #059669 35%, transparent);
+  background-color: color-mix(in srgb, #059669 12%, transparent);
+}
+
+.lock-button[data-state="locked"] .lock-button__icon {
+  color: #dc2626;
+}
+
+.lock-button[data-state="unlocked"] .lock-button__icon {
+  color: #059669;
+}
+
+.lock-button__icon {
+  animation: lock-pop 200ms ease-out;
+}
+
+@keyframes lock-pop {
+  0% {
+    transform: scale(0.6) rotate(0deg);
+  }
+  60% {
+    transform: scale(1.15) rotate(-8deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lock-button__icon {
+    animation: none;
+  }
+}
+
+.resume-conflicts {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.resume-conflict pre {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.resume-merge-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.resume-merge-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.resume-merge-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.resume-merge-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
+.resume-merge-title-group .page-title {
+  margin: 0;
+}
+
+.resume-merge-controls {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.resume-merge-toggles {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.resume-merge-confirm {
+  position: absolute;
+  z-index: 10;
+  inset-block-start: calc(100% + 6px);
+  inset-inline-end: 0;
+  box-sizing: border-box;
+  inline-size: min(19rem, 100%);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-panel);
+}
+
+.resume-merge-apply {
+  inline-size: 7rem;
+}
+
+.resume-merge-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 0;
+}
+
+.resume-merge-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-panel);
+}
+
+.resume-merge-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.resume-merge-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.resume-merge-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.resume-merge-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.resume-merge-pane pre {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 6px;
+  background: var(--app-surface);
+  min-height: 2.5rem;
+}
+
+.resume-merge-result {
+  max-width: none;
+  width: 100%;
+  min-height: 4.5rem;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.resume-merge-doc-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.resume-merge-document {
+  max-width: none;
+  width: 100%;
+  min-height: calc(100vh - 200px);
+  min-height: calc(100dvh - 200px);
+  line-height: 1.5;
+}
+
+@media (max-width: 900px) {
+  .resume-merge-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 700px) {
+  .resume-merge-page--result {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    inset: 0;
+    gap: 12px;
+    overflow: hidden;
+  }
+
+  .resume-merge-page--result .resume-merge-panes {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .resume-merge-page--result .resume-merge-document {
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    resize: none;
+  }
+
+  .resume-merge-page--result .resume-sheet-frame {
+    height: 100%;
+    max-height: none;
+  }
+}
+
+@media screen and (min-width: 700px) {
+  .page-content--editing {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+  }
+
+  .page-content--editing .resume-workspace--editing {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+
+  .page-content--editing .resume-preview {
+    min-height: 0;
+  }
+
+  .page-content--editing .resume-editor {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .page-content--editing .resume-editor-panes {
+    flex: 1;
+    min-height: 0;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .page-content--editing .resume-editor .resume-editor-input {
+    height: 100%;
+    max-height: none;
+    min-height: 0;
+    resize: none;
+  }
+
+  .page-content--editing .resume-editor-panes .resume-sheet-frame {
+    height: 100%;
+    max-height: none;
+  }
+}

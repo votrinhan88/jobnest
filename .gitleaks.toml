@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test fixtures"
+paths = ['''^tests/test_audit_g1\.py$''', '''^tests/test_audit_g2\.py$''']

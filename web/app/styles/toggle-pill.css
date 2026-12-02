@@ -1,0 +1,51 @@
+.toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--app-ink-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.1s, color 0.1s, border-color 0.1s;
+}
+
+.toggle-pill:hover {
+  background: var(--app-surface);
+  color: var(--app-ink);
+}
+
+.toggle-pill[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--app-accent) 35%, var(--app-border));
+  background: color-mix(in srgb, var(--app-accent) 12%, transparent);
+  color: var(--app-accent);
+}
+
+.toggle-pill:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
+}
+
+.toggle-pill--segment {
+  border-color: transparent;
+  border-radius: 5px;
+  background: transparent;
+  font-size: var(--text-md);
+}
+
+.toggle-pill--segment[aria-pressed="true"] {
+  border-color: var(--app-border);
+  background: var(--app-panel);
+  color: var(--app-ink);
+}
+
+.toggle-pill--segment[aria-selected="true"] {
+  border-color: var(--app-border);
+  background: var(--app-panel);
+  color: var(--app-ink);
+}

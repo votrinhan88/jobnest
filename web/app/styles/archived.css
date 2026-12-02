@@ -1,0 +1,94 @@
+/* ── Archived page ──────────────────────────────────────────────────────── */
+
+.archived-count {
+  display: block;
+  margin: 0 0 12px;
+}
+
+.archived-table {
+  table-layout: auto;
+}
+
+.archived-table th {
+  padding: 6px 12px;
+  font-weight: 500;
+  color: var(--app-ink-muted);
+  border-bottom: 1px solid var(--app-border);
+}
+
+.archived-table td {
+  padding: 6px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--app-border) 60%, transparent);
+}
+
+.archived-table tr:last-child td {
+  border-bottom: none;
+}
+
+.archived-table .job-title-cell {
+  max-width: none;
+  width: auto;
+}
+
+.archived-table .job-company-cell,
+.archived-table .archived-location-cell,
+.archived-table .archived-date-cell,
+.archived-table .action-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.archived-table .archived-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  color: var(--app-ink);
+  font-weight: 600;
+}
+
+.archived-table .archived-title-link {
+  color: var(--app-ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.archived-table .archived-title-link:hover {
+  color: var(--app-accent);
+  text-decoration: underline;
+}
+
+.archived-table .archived-title-link:focus-visible {
+  color: var(--app-accent);
+  text-decoration: underline;
+  outline: 2px solid var(--app-accent);
+  outline-offset: 2px;
+}
+
+.archived-table .job-company-cell,
+.archived-table .archived-location-cell {
+  color: var(--app-ink-muted);
+  font-weight: 400;
+}
+
+.archived-table .archived-date-cell {
+  font-family: var(--app-font);
+  font-variant-numeric: tabular-nums;
+  color: var(--app-ink-muted);
+  font-weight: 400;
+}
+
+@media (max-width: 768px) {
+  .archived-table .job-company-cell,
+  .archived-table .archived-location-cell,
+  .archived-table .archived-date-cell,
+  .archived-table .action-cell {
+    width: auto;
+    white-space: normal;
+  }
+
+  .archived-table .archived-title-link {
+    min-height: 44px;
+  }
+}

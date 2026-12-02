@@ -1,0 +1,192 @@
+/* ── Statistics page ──────────────────────────────────────────────────── */
+
+.page-content--statistics {
+  width: 85%;
+  max-width: 1320px;
+}
+
+.page-content--statistics .section-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--app-ink);
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 40px;
+}
+
+.stat-card {
+  padding: 16px clamp(8px, 1.25vw, 20px);
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-panel);
+}
+
+.stat-value {
+  font-size: var(--text-4xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-ink);
+  line-height: 1.1;
+}
+
+.stat-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--app-ink-muted);
+  margin-top: 6px;
+}
+
+.stat-card--applied .stat-value {
+  color: var(--status-applied);
+}
+
+.stat-card--skipped .stat-value {
+  color: var(--status-skipped);
+}
+
+.flow-header {
+  margin-bottom: 12px;
+}
+
+.flow-header .section-title {
+  margin-bottom: 4px;
+}
+
+.flow-value {
+  color: var(--app-ink-muted);
+  font-size: var(--text-sm);
+  margin: 0;
+}
+
+/* ── Timeline ─────────────────────────────────────────────────────────── */
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.timeline-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr) max-content;
+  align-items: center;
+  gap: 12px;
+}
+
+.timeline-label {
+  font-size: var(--text-sm);
+  color: var(--app-ink-muted);
+  text-align: right;
+}
+
+.timeline-bar {
+  height: 10px;
+  border-radius: 3px;
+  min-width: 2px;
+  background: color-mix(in srgb, var(--app-ink-muted) 30%, transparent);
+}
+
+.timeline-count {
+  min-width: 28px;
+  text-align: right;
+  font-size: var(--text-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-ink);
+  flex-shrink: 0;
+}
+
+/* ── Breakdown lists ──────────────────────────────────────────────────── */
+
+.breakdown-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.statistics-facet-grid,
+.breakdown-grid {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+}
+
+.statistics-facet-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+.flow-card,
+.top-card {
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--app-border) 60%, transparent);
+  border-radius: 8px;
+  background: var(--app-panel);
+}
+
+.top-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--app-ink);
+  margin: 0 0 12px;
+}
+
+.top-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.top-item {
+  position: relative;
+  isolation: isolate;
+  padding: 2px 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: var(--text-md);
+}
+
+.top-bar {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -1;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--app-ink-muted) 8%, transparent);
+}
+
+.top-name {
+  color: var(--app-ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-count {
+  text-align: right;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--app-ink-muted);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .page-content--statistics {
+    width: 100%;
+  }
+
+  .stat-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr));
+  }
+
+  .breakdown-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+

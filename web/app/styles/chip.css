@@ -1,0 +1,50 @@
+/* ── Icon chips and icon labels ─────────────────────────────────────────── */
+
+.status-chip--with-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.status-chip--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+
+.status-icon {
+  flex-shrink: 0;
+}
+
+.status-icon--none { color: var(--app-ink-muted); }
+.status-icon--shortlisted { color: var(--status-shortlisted); }
+.status-icon--applied { color: var(--status-applied); }
+.status-icon--interview { color: var(--status-interview); }
+.status-icon--offer { color: var(--status-offer); }
+.status-icon--accepted { color: var(--status-accepted); }
+.status-icon--rejected { color: var(--status-rejected); }
+.status-icon--skipped { color: var(--status-skipped); }
+
+.icon-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 6px;
+  font-size: var(--text-sm);
+  color: var(--app-ink-muted);
+}
+
+.row-action-btn--icon {
+  min-width: 32px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
