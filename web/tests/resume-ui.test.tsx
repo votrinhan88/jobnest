@@ -324,6 +324,27 @@ describe("resume-sheet", () => {
       expect(screen.getByText("numpy").tagName).toBe("CODE");
     });
 
+    it.each([
+      ["**", "strong"],
+      ["*", "em"],
+    ])("renders %s emphasis around a link", (marker, tag) => {
+      render(<ResumeSheet text={`Built ${marker}[agent-skills](https://github.com/me/agent-skills/)${marker}`} />);
+      const link = screen.getByRole("link", { name: "agent-skills" });
+      expect(link).toHaveAttribute("href", "https://github.com/me/agent-skills/");
+      expect(within(link).getByText("agent-skills", { selector: tag })).toBeInTheDocument();
+    });
+
+    it.each([
+      ["**", "strong"],
+      ["*", "em"],
+      ["`", "code"],
+    ])("renders %s formatting inside link text", (marker, tag) => {
+      render(<ResumeSheet text={`See [${marker}hello${marker}](https://example.com)`} />);
+      const link = screen.getByRole("link", { name: "hello" });
+      expect(link).toHaveAttribute("href", "https://example.com");
+      expect(within(link).getByText("hello", { selector: tag })).toBeInTheDocument();
+    });
+
     it("splits a plain line on the separator too", () => {
       render(<ResumeSheet text={"Deakin :: 2022"} />);
       expect(screen.getByText("2022")).toHaveClass("document-line-end");

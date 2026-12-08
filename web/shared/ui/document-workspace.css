@@ -184,11 +184,23 @@
 }
 
 .resume-save-status {
-  inline-size: 7em;
-  height: 1.4em;
+  white-space: nowrap;
+}
+
+.document-job-link {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--app-ink-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+
+.document-job-link:hover,
+.document-job-link:focus-visible {
+  color: var(--app-accent);
+  text-decoration: underline;
 }
 
 .resume-detail-head--editing {
@@ -198,6 +210,8 @@
 }
 
 .resume-detail-head--editing .resume-actions {
+  flex: none;
+  flex-wrap: nowrap;
   margin-left: auto;
 }
 
@@ -206,8 +220,9 @@
 }
 
 .resume-detail-head--editing .resume-item-info {
-  flex: 0 1 auto;
-  max-width: 50%;
+  flex: 1 1 0;
+  max-width: none;
+  min-width: 0;
 }
 
 .resume-detail-head--editing .btn.resume-back {
@@ -534,16 +549,24 @@
 }
 
 .document-sheet-type strong,
-.document-sheet-type h3 { font-weight: 700; }
+.document-sheet-type h3,
+.document-sheet-type h4 { font-weight: 700; }
 .document-sheet-type h3 { break-after: avoid; }
+.document-sheet-type h4 { break-after: avoid; }
 .document-sheet-type code { font-family: "Courier New", monospace; font-size: 1em; background: none; padding: 0; }
 .document-sheet-type ul { list-style: none; }
+.document-sheet-type ol { list-style: decimal; }
 .document-sheet-type li { position: relative; }
 .document-sheet-type li::before { content: "\2022"; position: absolute; }
+.document-sheet-type ol li::before { content: none; }
+.document-sheet-type ul.document-sublist li::before { content: "\25E6"; }
 .document-sheet-type li,
-.document-sheet-type p { orphans: 3; widows: 3; }
+.document-sheet-type p,
+.document-sheet-type blockquote { orphans: 3; widows: 3; }
 
 .document-block { display: flow-root; }
+.document-hr { border: 0; border-top: 0.5pt solid #999; margin: 6pt 0; }
+.document-spacer { display: block; }
 .document-link { color: #0000ff; text-decoration: none; }
 .document-line-row { display: flex; justify-content: space-between; gap: 12pt; }
 .document-line-end { flex: none; text-align: right; }

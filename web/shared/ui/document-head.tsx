@@ -4,11 +4,13 @@ import { type FormEvent, type ReactNode, useState } from "react";
 import { ArrowLeft, LockKeyhole, LockKeyholeOpen } from "lucide-react";
 import { useDismiss } from "@/shared/ui/use-dismiss";
 
-export function DocumentHead({ editing, onBack, title, status, actions, titleError, children }: {
+export function DocumentHead({ editing, onBack, title, status, saveStatus, job, actions, titleError, children }: {
   editing: boolean;
   onBack?: () => void;
   title: ReactNode;
   status: ReactNode;
+  saveStatus?: string;
+  job?: ReactNode;
   actions: ReactNode;
   titleError?: ReactNode;
   children?: ReactNode;
@@ -24,12 +26,30 @@ export function DocumentHead({ editing, onBack, title, status, actions, titleErr
         <div className={editing ? "resume-title-line" : "resume-title-line resume-title-line--status"}>
           {title}
           {status}
+          {saveStatus !== undefined && <DocumentSaveStatus status={saveStatus} />}
+          {editing && job}
         </div>
+        {!editing && job}
         {titleError}
       </div>
       <div className="resume-actions">{actions}</div>
       {children}
     </div>
+  );
+}
+
+export function DocumentLinkedJob({ jobId, company, title, count }: {
+  jobId: string;
+  company?: string;
+  title?: string;
+  count?: number;
+}) {
+  const base = [company, title].filter(Boolean).join(" · ") || "Linked job";
+  const label = count && count > 1 ? `${base} (+${count - 1})` : base;
+  return (
+    <a className="document-job-link" href={`/jobs/${encodeURIComponent(jobId)}/review`} title={label}>
+      {label}
+    </a>
   );
 }
 

@@ -39,6 +39,20 @@ describe("letter sheet styles", () => {
     expect(allCss).toMatch(/@media \(max-width: 540px\)\s*\{[^}]*\.resume-title-line\s*\{[^}]*flex-wrap: wrap;/);
   });
 
+  it("keeps the editor header on one line with actions pinned right and no fixed save-status gap", () => {
+    expect(rule(allCss, ".resume-detail-head--editing")["flex-wrap"]).toBe("nowrap");
+    expect(rule(allCss, ".resume-detail-head--editing .resume-item-info")).toMatchObject({
+      flex: "1 1 0",
+      "max-width": "none",
+    });
+    expect(rule(allCss, ".resume-save-status")).not.toHaveProperty("inline-size");
+    expect(rule(allCss, ".resume-detail-head--editing .resume-actions")).toMatchObject({
+      flex: "none",
+      "flex-wrap": "nowrap",
+      "margin-left": "auto",
+    });
+  });
+
   it("starts a printed page for every preview page without clipping", () => {
     const css = webSource("shared/ui/document-workspace.css");
     const block = css.slice(css.indexOf("@media print")).replace(/\n {2}/g, "\n");

@@ -1,58 +1,140 @@
 export type ResumeBlock =
-  | { kind: "h1" | "h2" | "h3" | "p"; text: string }
+  | { kind: "h1" | "h2" | "h3" | "h4" | "p" | "blockquote"; text: string }
   | { kind: "list"; items: string[] }
+  | { kind: "sublist"; items: string[] }
+  | { kind: "ordered-list"; items: { number: number; text: string }[] }
+  | { kind: "spacer"; height: string }
+  | { kind: "hr" }
   | { kind: "pagebreak" };
 
 // A line of the resume after lists are split into one unit per bullet and breaks are removed.
 export type ResumeUnit =
-  | { kind: "h1" | "h2" | "h3" | "p"; text: string; contact?: boolean }
-  | { kind: "list-item"; text: string; first: boolean };
+  | { kind: "h1" | "h2" | "h3" | "h4" | "p" | "blockquote"; text: string; contact?: boolean }
+  | { kind: "list-item"; text: string; first: boolean; nested?: boolean }
+  | { kind: "ordered-list-item"; number: number; text: string; first: boolean }
+  | { kind: "spacer"; height: string }
+  | { kind: "hr" };
 
 export const PAGE_BREAK = "\\pagebreak";
 
-const HEADING = /^(#{1,3})\s+(.*)$/;
+const HEADING = /^(#{1,4})\s+(.*)$/;
+const HR = /^(?:---+|\*\*\*+)$/;
 const BULLET = /^[-*]\s+(.*)$/;
+const ORDERED = /^(\d+)\.\s+(.*)$/;
+const BLOCKQUOTE = /^>\s?(.*)$/;
+const INDENTED = /^(?: {2,}|\t)/;
+const VSPACE = /^\\vspace(?:\{(\d+(?:\.\d+)?)(pt|mm|px)\})?$/;
+const DEFAULT_VSPACE = "10pt";
+const MAX_VSPACE = 200;
+
+function parseVspace(line: string): string | null {
+  const match = VSPACE.exec(line);
+  if (!match) return null;
+  if (!match[1]) return DEFAULT_VSPACE;
+  const value = Number(match[1]);
+  if (!(value > 0 && value <= MAX_VSPACE)) return null;
+  return `${match[1]}${match[2]}`;
+}
+
+function normalizeLine(raw: string): string {
+  const withoutCr = raw.replace(/\r$/, "");
+  const trimmed = withoutCr.trim();
+  if (trimmed === "") return "";
+  return / {2,}$/.test(withoutCr) ? `${trimmed}  ` : trimmed;
+}
 
 // A small reader for the Markdown a resume needs. It returns data, not HTML, so the page never injects raw markup.
 export function parseResume(text: string): ResumeBlock[] {
   const blocks: ResumeBlock[] = [];
   let paragraph: string[] = [];
+  let blockquote: string[] = [];
   let list: string[] = [];
+  let sublist: string[] = [];
+  let ordered: { number: number; text: string }[] = [];
 
   const flushParagraph = () => {
     if (paragraph.length > 0) blocks.push({ kind: "p", text: paragraph.join("\n") });
     paragraph = [];
   };
+  const flushBlockquote = () => {
+    if (blockquote.length > 0) blocks.push({ kind: "blockquote", text: blockquote.join("\n") });
+    blockquote = [];
+  };
   const flushList = () => {
     if (list.length > 0) blocks.push({ kind: "list", items: list });
     list = [];
   };
+  const flushSublist = () => {
+    if (sublist.length > 0) blocks.push({ kind: "sublist", items: sublist });
+    sublist = [];
+  };
+  const flushOrdered = () => {
+    if (ordered.length > 0) blocks.push({ kind: "ordered-list", items: ordered });
+    ordered = [];
+  };
+  const flushAll = () => {
+    flushParagraph();
+    flushBlockquote();
+    flushList();
+    flushSublist();
+    flushOrdered();
+  };
 
   for (const raw of text.split("\n")) {
-    const line = raw.trim();
+    const withoutCr = raw.replace(/\r$/, "");
+    const line = withoutCr.trim();
+    const vspace = parseVspace(line);
     const heading = HEADING.exec(line);
     const bullet = BULLET.exec(line);
+    const orderedItem = ORDERED.exec(line);
+    const quote = BLOCKQUOTE.exec(line);
     if (line === "") {
-      flushParagraph();
-      flushList();
+      flushAll();
     } else if (line === PAGE_BREAK) {
-      flushParagraph();
-      flushList();
+      flushAll();
       blocks.push({ kind: "pagebreak" });
+    } else if (vspace !== null) {
+      flushAll();
+      blocks.push({ kind: "spacer", height: vspace });
+    } else if (HR.test(line)) {
+      flushAll();
+      blocks.push({ kind: "hr" });
     } else if (heading) {
+      flushAll();
+      blocks.push({ kind: `h${heading[1].length}` as "h1" | "h2" | "h3" | "h4", text: heading[2] });
+    } else if (bullet && INDENTED.test(withoutCr)) {
       flushParagraph();
+      flushBlockquote();
       flushList();
-      blocks.push({ kind: `h${heading[1].length}` as "h1" | "h2" | "h3", text: heading[2] });
+      flushOrdered();
+      sublist.push(bullet[1]);
     } else if (bullet) {
       flushParagraph();
+      flushBlockquote();
+      flushSublist();
+      flushOrdered();
       list.push(bullet[1]);
-    } else {
+    } else if (orderedItem) {
+      flushParagraph();
+      flushBlockquote();
       flushList();
-      paragraph.push(line);
+      flushSublist();
+      ordered.push({ number: Number(orderedItem[1]), text: orderedItem[2] });
+    } else if (quote) {
+      flushParagraph();
+      flushList();
+      flushSublist();
+      flushOrdered();
+      blockquote.push(normalizeLine(withoutCr.trimStart().replace(/^>\s?/, "")));
+    } else {
+      flushBlockquote();
+      flushList();
+      flushSublist();
+      flushOrdered();
+      paragraph.push(normalizeLine(withoutCr));
     }
   }
-  flushParagraph();
-  flushList();
+  flushAll();
   return blocks;
 }
 
@@ -79,6 +161,20 @@ export function resumeSegments(blocks: ResumeBlock[]): ResumeUnit[][] {
     } else if (block.kind === "list") {
       block.items.forEach((text, i) => current.push({ kind: "list-item", text, first: i === 0 }));
       previous = "list";
+    } else if (block.kind === "sublist") {
+      block.items.forEach((text, i) => current.push({ kind: "list-item", text, first: i === 0, nested: true }));
+      previous = "sublist";
+    } else if (block.kind === "ordered-list") {
+      block.items.forEach(({ number, text }, i) =>
+        current.push({ kind: "ordered-list-item", number, text, first: i === 0 })
+      );
+      previous = "ordered-list";
+    } else if (block.kind === "spacer") {
+      current.push({ kind: "spacer", height: block.height });
+      previous = "spacer";
+    } else if (block.kind === "hr") {
+      current.push({ kind: "hr" });
+      previous = "hr";
     } else {
       const contact = block.kind === "p" && previous === "h1";
       current.push(contact ? { kind: block.kind, text: block.text, contact } : { kind: block.kind, text: block.text });
@@ -117,29 +213,51 @@ export function paginateUnits(
   return pages.length > 0 ? pages : [[]];
 }
 
-export type Span = { text: string; bold?: boolean; italic?: boolean; code?: boolean; href?: string };
+export type Span = { text: string; bold?: boolean; italic?: boolean; code?: boolean; href?: string; br?: boolean };
 
-// A star opens or closes emphasis only next to a letter, so "5 * 3" stays text. Code is read first, so its content stays literal.
-const INLINE = /`([^`\n]+)`|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|\*\*(\S(?:.*?\S)?)\*\*|\*(\S(?:.*?\S)?)\*/g;
+// Code is read first so its content stays literal; escapes run before breaks and emphasis so "\\" stays a literal backslash.
+const INLINE =
+  /`([^`\n]+)`|\\([\\*_`[\]#>-])|(?:\\| {2,})\n|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|\*\*(\S(?:.*?\S)?)\*\*|\*(\S(?:.*?\S)?)\*/g;
 const SAFE_ADDRESS = /^(https?:\/\/|mailto:)/i;
+
+function isPlain(span: Span): boolean {
+  return !span.bold && !span.italic && !span.code && !span.href && !span.br;
+}
+
+function pushSpan(spans: Span[], span: Span): void {
+  const prev = spans[spans.length - 1];
+  if (prev && isPlain(prev) && isPlain(span)) {
+    prev.text += span.text;
+  } else {
+    spans.push(span);
+  }
+}
 
 export function parseInline(text: string): Span[] {
   const spans: Span[] = [];
   let last = 0;
   for (const match of text.matchAll(INLINE)) {
-    if (match.index > last) spans.push({ text: text.slice(last, match.index) });
+    if (match.index > last) pushSpan(spans, { text: text.slice(last, match.index) });
     if (match[1] !== undefined) {
-      spans.push({ text: match[1], code: true });
+      pushSpan(spans, { text: match[1], code: true });
     } else if (match[2] !== undefined) {
-      spans.push(SAFE_ADDRESS.test(match[3]) ? { text: match[2], href: match[3] } : { text: match[2] });
-    } else if (match[4] !== undefined) {
-      spans.push({ text: match[4], bold: true });
+      pushSpan(spans, { text: match[2] });
+    } else if (match[3] !== undefined) {
+      const href = SAFE_ADDRESS.test(match[4]) ? match[4] : undefined;
+      for (const span of parseInline(match[3])) {
+        pushSpan(spans, href ? { ...span, href } : span);
+      }
+    } else if (match[5] !== undefined || match[6] !== undefined) {
+      const emphasis = match[5] !== undefined ? "bold" : "italic";
+      for (const span of parseInline(match[5] ?? match[6])) {
+        pushSpan(spans, { ...span, [emphasis]: true });
+      }
     } else {
-      spans.push({ text: match[5], italic: true });
+      pushSpan(spans, { text: "", br: true });
     }
     last = match.index + match[0].length;
   }
-  if (last < text.length) spans.push({ text: text.slice(last) });
+  if (last < text.length) pushSpan(spans, { text: text.slice(last) });
   return spans.length > 0 ? spans : [{ text }];
 }
 

@@ -43,14 +43,19 @@
 .resume-block--contact > p { margin: 0; font-size: 8.97pt; text-align: center; }
 .resume-sheet h2 { margin: 12pt 0 3.7pt; padding-bottom: 1.3pt; border-bottom: 0.4pt solid #000; font-size: 11.96pt; text-transform: uppercase; }
 .resume-sheet h3 { margin: 5.97pt 0 0; font-size: 9.96pt; text-align: left; }
+.resume-sheet h4 { margin: 4pt 0 0; font-size: 9.5pt; text-align: left; }
 .resume-block--h2 + .resume-block--h3 > h3 { margin-top: 0; }
 .resume-sheet p { margin: 0; }
+.resume-sheet blockquote { margin: 2pt 0; padding-left: 8pt; border-left: 1.5pt solid #999; color: #333; }
 .resume-sheet ul { margin: 1.99pt 0 0; padding-left: 14.94pt; }
+.resume-sheet ul.document-sublist { padding-left: 26pt; }
+.resume-sheet ol { margin: 1.99pt 0 0; padding-left: 16pt; }
 .resume-sheet li + li { margin-top: 1.99pt; }
 .resume-sheet li::before { left: -9.96pt; }
 /* Each bullet is its own wrapper, so the gap between bullets is padding on the wrapper. */
 .resume-block--list-cont { padding-top: 1.99pt; }
-.resume-block--list-cont > ul { margin-top: 0; }
+.resume-block--list-cont > ul,
+.resume-block--list-cont > ol { margin-top: 0; }
 .resume-line { display: block; }
 .resume-contact-item { white-space: nowrap; }
 .resume-contact-sep { margin: 0 0.5em; }

@@ -64,7 +64,7 @@ Fetched from the employer ATS (`src/jobnest/scrape/ats.py`), so rows carry a sou
 
 ## Scrape run flow
 
-1. The CLI or web runner starts a scrape. CLI defaults: `./jobs.csv`, 10 results, sites `linkedin`, `zip_recruiter`, `indeed`.
+1. The CLI or web runner starts a scrape via `python-jobspy>=1.5.0` (supported boards: `linkedin`, `indeed`, `glassdoor`, `zip_recruiter`, `seek`, `bayt`, `naukri`, `bdjobs`, `hellowork`; `--country_indeed` applies to Indeed, Glassdoor and SEEK). CLI defaults: `./jobs.csv`, 10 results, sites `linkedin`, `zip_recruiter`, `indeed`.
 2. Each title and location pair runs in a worker pool, one call per site; a failed site does not stop others. The engine then standardizes locations, derives facets and upserts.
 3. LinkedIn requests share one gate (`src/jobnest/scrape/linkedin_gate.py`): the gap steps 2, 4, 8, 16 s on HTTP 429 or 999 and steps down after 10 other responses. Searches never fetch LinkedIn job pages; descriptions are filled by backfill.
 4. The web runner (`POST /api/scrape/run`) resets `scrape.log`, writes `scrape_status.json` as `running` and spawns the engine. On Windows it prefers `.venv/Scripts/pythonw.exe`, else `uv run python main.py`. Output goes to `scrape.log` by file descriptor.

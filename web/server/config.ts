@@ -13,7 +13,17 @@ export interface ConfigValidation {
 
 // Google serves job results only to browsers that run JavaScript.
 const UNSUPPORTED_SITES = new Set(["google"]);
-const SUPPORTED_SITES = new Set(["linkedin", "indeed", "glassdoor", "zip_recruiter"]);
+const SUPPORTED_SITES = new Set([
+  "linkedin",
+  "indeed",
+  "glassdoor",
+  "zip_recruiter",
+  "seek",
+  "bayt",
+  "naukri",
+  "bdjobs",
+  "hellowork",
+]);
 const COMPANY_PROVIDERS = ["greenhouse", "lever", "ashby", "workday"];
 const SIMPLE_COMPANY_PROVIDERS = COMPANY_PROVIDERS.filter((provider) => provider !== "workday");
 const COMPANY_ENTRY = new RegExp(
@@ -115,7 +125,9 @@ export function validateConfig(raw: unknown): ConfigValidation {
   siteName = siteName.filter((site) => !UNSUPPORTED_SITES.has(site));
   const supported = siteName.filter((site) => SUPPORTED_SITES.has(site));
   if (supported.length !== siteName.length) {
-    errors.push("site_name must be a list of linkedin, indeed, glassdoor or zip_recruiter.");
+    errors.push(
+      "site_name must be a list of linkedin, indeed, glassdoor, zip_recruiter, seek, bayt, naukri, bdjobs or hellowork."
+    );
   }
   siteName = supported;
   if (siteName.length === 0) siteName = [...DEFAULTS.site_name];

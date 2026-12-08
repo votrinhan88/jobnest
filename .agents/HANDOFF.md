@@ -1,18 +1,17 @@
 # Handoff: JobNest
 
 ## State
-- Docs are centralized in `docs/`. `web/AGENTS.md` and `web/CLAUDE.md` are gitignored because `next dev` writes them.
+- Ready to commit on `dev`: extended shared Markdown preview parser/renderer/styles (`\vspace`, `---`/`***`, hard line breaks, backslash escapes, ordered lists, nested bullets, blockquotes, `####`), unified single-line `DocumentHead` (`title`, `version`, `saveStatus`, `DocumentLinkedJob`) across Resume and Cover letter editors, tests (`document-markdown.test.tsx`, `document-head.test.tsx`, `cover-letter-preview.test.ts`, `css-contract.test.ts`), and updated `docs/spec/web.md`. Web `tsc`, `lint`, `test`, `build`, and `mcp:build` are green.
+- In progress (profile `votrinhan88`): `research-ai-engineer-uts` cover letter S2 and S3 rewritten and saved; S1 polish and closing review remain.
+- Next: commit the `web/` + `docs/` diff on `dev`, run a clean-clone onboarding check, then push `dev` for CI and gitleaks on owner's go.
+- Later: pandas to polars at the `python-jobspy` boundary, local semantic search, and a daily scrape digest.
 
-## Shipped
-- Cover letters: library, editor, PDF export, job attach
-- MCP server: 22 tools, schema-validated input
-- Mobile Applications table, Gantt fixes
-- Shared document library UI
-- Open documents refresh when edited elsewhere
-- Export on Resume home
-- Fork graph: newest branch on the root lane
-- Dropped LLM fit analysis and LLM resume convert
+## Decisions
+- Keep MCP dotfiles out of git (`dev.py mcp-setup` handles local registration; `agy` stays global because workspace plugins do not auto-load under Paseo).
+- Keep `run_scrape` explicit-query-only; do not scrape full saved configs without opening the app.
 
-## Next
-- Owner checks PDF export manually. On the owner's go, push `dev` for the CI rehearsal and gitleaks.
-- After the push: pandas to polars as its own test-gated slice (convert at the python-jobspy boundary, keep upsert invariants). Then local-only semantic search and a daily digest for scheduled scrapes.
+## Open questions
+- `web/tests/resume-library-ui.test.tsx` (`Save failed`) and PDF extraction tests (`resumes-api.test.ts` / `resumes-store.test.ts`) can occasionally hit 5 s timeout under heavy parallel load; all pass in isolation.
+
+## Suggested skills
+- `cheap-orchestration`: ask the owner which provider to use before spawning subagents.

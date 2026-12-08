@@ -9,8 +9,8 @@ import { DocumentExport } from "@/shared/ui/document-editor";
 import { documentErrorText } from "@/shared/ui/use-document-draft";
 import { useDismiss } from "@/shared/ui/use-dismiss";
 import {
-  DocumentDeleteConfirm, DocumentHead, DocumentLock, DocumentMenu, DocumentMenuItem,
-  DocumentRenameError, DocumentSaveStatus, DocumentStartVersion, DocumentTitle, DocumentVersions,
+  DocumentDeleteConfirm, DocumentHead, DocumentLinkedJob, DocumentLock, DocumentMenu, DocumentMenuItem,
+  DocumentRenameError, DocumentStartVersion, DocumentTitle, DocumentVersions,
 } from "@/shared/ui/document-head";
 import { isSnapshot, newerParentSnapshot, newestSnapshot, resumeTagOf, snapshotBelongsTo, snapshotsOf } from "@/shared/lib/resumes/snapshots";
 import { useDeleteResume, useForkResume, useMergeResume, useRenameResume } from "@/features/resumes/ui/use-resume-detail-actions";
@@ -204,7 +204,6 @@ export function ResumeDetailHead({
       status={
         <>
           {editing && <span className="resume-version">{`v${shownVersion}`}</span>}
-          {editing && !readOnly && <DocumentSaveStatus status={saveStatus ?? "Saved"} />}
           {!editing && <DocumentLock locked={locked} onClick={lock} />}
           {!editing && listedVersions.length > 0 && all.some((item) => item.tag === source) && (
             <DocumentVersions value={meta.tag} onChange={onOpenVersion} options={[
@@ -214,6 +213,8 @@ export function ResumeDetailHead({
           )}
         </>
       }
+      saveStatus={editing && !readOnly ? (saveStatus ?? "Saved") : undefined}
+      job={jobs.length > 0 ? <DocumentLinkedJob jobId={jobs[0].jobId} company={jobs[0].company} title={jobs[0].title} count={jobs.length} /> : null}
       actions={
         <>
         <DocumentExport disabled={!exportReady} onPrint={onPrint} />

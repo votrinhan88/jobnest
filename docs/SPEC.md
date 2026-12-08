@@ -7,7 +7,7 @@ JobNest is a local-first job-search workspace: scrape jobs into a deduplicated C
 ## Areas
 
 - [spec/engine.md](spec/engine.md): profile folder, job identity and dedup, lifecycle, facets, direct boards, scrape runs, locks, reports.
-- [spec/web.md](spec/web.md): profiles, status model, scrape config, layering, page contracts, document libraries, API rules, UI rules.
+- [spec/web.md](spec/web.md): launcher, profiles, status model, scrape config, layering, page contracts, document libraries, API rules, UI rules.
 - [spec/agents.md](spec/agents.md): Node MCP server (22 tools), Python query CLI and MCP fallback.
 
 ## Engine invariants
@@ -20,8 +20,8 @@ JobNest is a local-first job-search workspace: scrape jobs into a deduplicated C
 
 ## Repository layout
 
-- `main.py` runs the scrape CLI (`src/jobnest/cli.py`). `mcp_server.py` runs the Python MCP fallback.
-- `src/jobnest/scrape/`: scraper, ATS adapters, geocoding. `jobs/`: identity, upsert, lifecycle, facets, queries. `storage/`: atomic writes and locks. `agent/`: fallback MCP server.
+- `jobnest` runs `src/jobnest/launcher.py` (setup, server lifecycle, scrape/query passthrough). `main.py` runs the scrape CLI (`src/jobnest/cli.py`). `mcp_server.py` runs the Python MCP fallback.
+- `src/jobnest/scrape/`: scraper, ATS adapters, geocoding. `jobs/`: identity, upsert, lifecycle, facets, queries. `storage/`: atomic writes and locks. `agent/`: fallback MCP server and local MCP client registration (`mcp_setup.py`).
 - `schema/jobs.json`: the shared CSV contract (`required` and the ordered `x-columns`), checked by `tests/test_jobs_schema.py` and `web/tests/jobs-logic.test.ts`.
 - `web/`: Next.js app (`app/`, `features/`, `shared/`, `server/`) and the MCP server (`mcp/`).
 - `data/{profile}/`: profile files. `scripts/dev.py`: dev commands. `tests/`, `web/tests/`: tests.

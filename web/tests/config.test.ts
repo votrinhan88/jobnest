@@ -135,6 +135,18 @@ describe("validateConfig", () => {
     expect(config.site_name).toEqual(["linkedin", "glassdoor", "indeed"]);
   });
 
+  it("accepts all JobSpy v1.5.0 supported sites while still dropping Google Jobs", () => {
+    const { config, errors } = validateConfig({
+      site_name: ["seek", "bayt", "naukri", "bdjobs", "hellowork", "google"],
+    });
+    expect(errors).toEqual([]);
+    expect(config.site_name).toEqual(["seek", "bayt", "naukri", "bdjobs", "hellowork"]);
+  });
+
+  it("keeps default sites unchanged", () => {
+    expect(validateConfig({}).config.site_name).toEqual(["linkedin", "indeed", "glassdoor"]);
+  });
+
   it("uses the default sites when every saved site is unsupported", () => {
     expect(validateConfig({ site_name: ["google"] }).config.site_name).toEqual([
       "linkedin",

@@ -10,6 +10,11 @@ export const SITES: { id: string; label: string; unavailable?: boolean }[] = [
   { id: "indeed",        label: "Indeed" },
   { id: "zip_recruiter", label: "ZipRecruiter" },
   { id: "glassdoor",     label: "Glassdoor" },
+  { id: "seek",          label: "SEEK" },
+  { id: "bayt",          label: "Bayt" },
+  { id: "naukri",        label: "Naukri" },
+  { id: "bdjobs",        label: "BDJobs" },
+  { id: "hellowork",     label: "HelloWork" },
   { id: "google",        label: "Google Jobs (unavailable)", unavailable: true },
 ];
 

@@ -7,26 +7,6 @@
   white-space: nowrap;
 }
 
-.letter-meta {
-  flex-basis: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  color: var(--app-ink-muted);
-  font-size: var(--text-sm);
-}
-
-.letter-meta-link {
-  color: var(--app-accent);
-  text-decoration: none;
-}
-
-.letter-meta-link:hover,
-.letter-meta-link:focus-visible {
-  text-decoration: underline;
-}
-
 .letter-page {
   padding: 20mm 22mm;
 }
@@ -40,7 +20,11 @@
 .letter-sheet h1 { margin: 0 0 6pt; font-size: 16pt; font-weight: 700; line-height: 1.2; }
 .letter-sheet h2 { margin: 10pt 0 4pt; font-size: 12pt; font-weight: 700; }
 .letter-sheet h3 { margin: 10pt 0 4pt; font-size: 10.5pt; }
+.letter-sheet h4 { margin: 8pt 0 3pt; font-size: 10pt; }
 .letter-sheet p { margin: 0 0 8pt; }
+.letter-sheet blockquote { margin: 0 0 8pt; padding-left: 8pt; border-left: 2pt solid #999; color: #333; }
 .letter-sheet ul { margin: 0; padding-left: 14pt; }
+.letter-sheet ul.document-sublist { padding-left: 28pt; }
+.letter-sheet ol { margin: 0; padding-left: 16pt; }
 .letter-sheet li { margin: 0 0 4pt; }
 .letter-sheet li::before { left: -10pt; }

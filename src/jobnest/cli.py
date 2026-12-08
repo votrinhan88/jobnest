@@ -46,7 +46,7 @@ def build_parser() -> argparse.ArgumentParser:
     auxiliary_group.add_argument("--hours_old", type=int, help="Filter jobs by hours since posted")
     auxiliary_group.add_argument("--fetch_description", "--linkedin_fetch_description", dest="fetch_description", action=argparse.BooleanOptionalAction, default=True, help="Fetch full descriptions during searches on boards other than LinkedIn. The default is on.")
     auxiliary_group.add_argument("--linkedin_company_ids", type=int, nargs='+', action="extend", help="LinkedIn company IDs")
-    auxiliary_group.add_argument("--country_indeed", type=str, help="Country filter for Indeed & Glassdoor")
+    auxiliary_group.add_argument("--country_indeed", type=str, help="Country filter for Indeed, Glassdoor & SEEK")
     auxiliary_group.add_argument("--enforce_annual_salary", action="store_true", help="Convert wages to annual salary")
     auxiliary_group.add_argument("--ca_cert", type=str, help="Path to CA Certificate file for proxies")
     # fmt: on

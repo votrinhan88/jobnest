@@ -843,6 +843,21 @@ class TestSourceRunReport:
         }
         assert health["indeed"]["blocked"] == 5
 
+    def test_reports_count_v1_5_linkedin_blocked_summary_warning(self, scraper, mocker):
+        def fake_scrape(**kwargs):
+            frame = make_df()
+            frame.attrs["warnings"] = [
+                "job pages blocked by LinkedIn; the rest have no description",
+            ]
+            return frame
+
+        mocker.patch("jobnest.scrape.job_scraper.scrape_jobs", side_effect=fake_scrape)
+        recorder = SourceRunRecorder()
+        scraper._scrape_pair("AI Engineer", "Australia", ["linkedin"], 5, recorder=recorder)
+
+        sources = recorder.snapshot()
+        assert {run["site"]: run.get("blocked") for run in sources} == {"linkedin": 1}
+
     def _run(self, scraper, mocker, save_path, site_side_effect, existing=None):
         if existing is not None:
             existing.to_csv(save_path, index=False)

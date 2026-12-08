@@ -82,6 +82,7 @@ export default function ScrapePage() {
       return;
     }
     const { keywords } = await res.json();
+    jobTextInitialized.current = true;
     updateConfig({ job: keywords });
     setJobText(keywords.join("\n"));
     flushConfig();
@@ -223,7 +224,10 @@ export default function ScrapePage() {
             className="input input--textarea"
             rows={5}
             value={jobText}
-            onChange={(e) => setJobText(e.target.value)}
+            onChange={(e) => {
+              jobTextInitialized.current = true;
+              setJobText(e.target.value);
+            }}
             onBlur={() => {
               const job = parseLines(jobText);
               setJobText(job.join("\n"));

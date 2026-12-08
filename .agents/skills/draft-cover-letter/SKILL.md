@@ -19,7 +19,7 @@ Draft a truthful, role-specific cover letter grounded in candidate evidence and 
 2. **Choose format and structure.**
    - `standard` (~1 page): Hybrid format — header (`# Name`, `Date :: Reference`), salutation, concise opening paragraph, 3–4 scannable bullets with `- **Bold lead-in.**` (no formal `###` section headings), and a short closing paragraph.
    - `selection-criteria` (~2 pages): Structured narrative addressing explicit or grouped thematic criteria under `### Heading` subheadings, with concrete evidence and outcomes per criterion.
-   - Use JobNest Markdown conventions (`# Name`, optional `Date :: Reference` split row, `###` headings for selection criteria, `- **Lead-in.**` bullets, plain paragraphs).
+   - Use JobNest Markdown conventions (`# Name`, optional `Date :: Reference` split row, `---` dividers or `\vspace` / `\vspace{12pt}` spacers, `###`/`####` headings, `- **Lead-in.**` or numbered lists, blockquotes, hard line breaks via trailing `\`, plain paragraphs).
 
 3. **Interview concisely for missing facts.**
    - Do not guess motivation, work rights, relocation plans, or unaddressed criteria.

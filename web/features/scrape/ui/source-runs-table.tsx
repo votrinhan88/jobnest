@@ -6,6 +6,11 @@ const SITE_LABELS: Record<string, string> = {
   google: "Google Jobs",
   zip_recruiter: "ZipRecruiter",
   glassdoor: "Glassdoor",
+  seek: "SEEK",
+  bayt: "Bayt",
+  naukri: "Naukri",
+  bdjobs: "BDJobs",
+  hellowork: "HelloWork",
 };
 
 function siteLabel(site: string): string {

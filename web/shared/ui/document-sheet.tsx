@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ComponentType, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PAGE_CONTENT_PX, paginateUnits, parseInline, parseResume, resumeSegments, splitRow, type ResumeUnit } from "@/shared/lib/resumes/preview";
 
 export type DocumentUnitProps = {
@@ -10,17 +10,19 @@ export function DocumentInline({ text }: { text: string }) {
   return (
     <>
       {parseInline(text).map((span, i) => {
+        if (span.br) return <br key={i} />;
+        let content: ReactNode = span.text;
+        if (span.code) content = <code>{content}</code>;
+        if (span.italic) content = <em>{content}</em>;
+        if (span.bold) content = <strong>{content}</strong>;
         if (span.href) {
           return (
             <a key={i} href={span.href} target="_blank" rel="noopener noreferrer" className="document-link">
-              {span.text}
+              {content}
             </a>
           );
         }
-        if (span.bold) return <strong key={i}>{span.text}</strong>;
-        if (span.italic) return <em key={i}>{span.text}</em>;
-        if (span.code) return <code key={i}>{span.text}</code>;
-        return span.text;
+        return <Fragment key={i}>{content}</Fragment>;
       })}
     </>
   );
@@ -47,9 +49,18 @@ export function DocumentUnit({ unit, register, className, content }: DocumentUni
 }) {
   const ref = (node: HTMLDivElement | null) => register(unit, node);
   const classes = className ? `document-block ${className}` : "document-block";
+  if (unit.kind === "spacer") {
+    return <div ref={ref} className={classes} aria-hidden="true"><div className="document-spacer" style={{ height: unit.height }} /></div>;
+  }
+  if (unit.kind === "hr") {
+    return <div ref={ref} className={classes}><hr className="document-hr" /></div>;
+  }
   const line = content ?? <DocumentLine text={unit.text} />;
   if (unit.kind === "list-item") {
-    return <div ref={ref} className={classes}><ul><li>{line}</li></ul></div>;
+    return <div ref={ref} className={classes}><ul className={unit.nested ? "document-sublist" : undefined}><li>{line}</li></ul></div>;
+  }
+  if (unit.kind === "ordered-list-item") {
+    return <div ref={ref} className={classes}><ol start={unit.number}><li>{line}</li></ol></div>;
   }
   const Tag = unit.kind;
   return <div ref={ref} className={classes}><Tag>{line}</Tag></div>;

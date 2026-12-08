@@ -5,11 +5,10 @@
 Install uv, Node.js and pnpm. From the repository root, run:
 
 ```sh
-uv sync
-pnpm --dir web install
+uv sync && uv run jobnest setup
 ```
 
-For local web development, run `pnpm --dir web dev`.
+For local web development, run `uv run jobnest --dev` (or `uv run jobnest` for the production build).
 
 ## Checks
 

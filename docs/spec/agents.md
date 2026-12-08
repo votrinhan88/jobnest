@@ -14,7 +14,9 @@ node <repo>/web/dist/jobnest-mcp.mjs [--profile <name>] [--data-dir <path>]
 
 `--flag=value` also works. Data folder: `--data-dir`, then `JOBNEST_DATA_DIR`, then `<repo>/data` relative to the bundle. Profile per call: the `profile` argument, then `--profile`, then the sole existing profile; with several profiles and neither set, profile tools require one. The web cookie is independent.
 
-Client config:
+Run `uv run jobnest setup` (or `uv run python scripts/dev.py mcp-setup` standalone) to rebuild the bundle and register `jobnest` with installed `agy`, `claude`, `codex`, and `pi` clients found on PATH, passing the absolute bundle path without a profile flag. Claude uses `--scope local`, Codex writes `.codex/config.toml`, Pi uses `-l` (`.pi/mcp.json`), and both repo-local files are excluded via `.git/info/exclude` so git stays clean; `agy` uses its user-level config. Add `--dry-run` to `dev.py mcp-setup` to preview the build and registration steps. If no clients are found, setup still builds the bundle.
+
+For manual registration, use your client's configuration format. For example, this configuration pins a profile.
 
 ```json
 { "mcpServers": { "jobnest": { "command": "node", "args": ["<repo>/web/dist/jobnest-mcp.mjs", "--profile", "<name>"] } } }
@@ -47,7 +49,7 @@ Client config:
 
 Status history, resume, and cover-letter rules are those in [web.md](web.md).
 
-The `tailor-resume` skill uses these tools to compare a job with candidate evidence and save a tailored fork when requested.
+The `tailor-resume` and `draft-cover-letter` skills use these tools to assess job fit, save tailored resume forks, and draft cover letters through MCP.
 
 ## Python query CLI and MCP fallback (read-only)
 

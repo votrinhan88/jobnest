@@ -9,8 +9,8 @@ import { DocumentLinkJob } from "@/shared/ui/document-link-job";
 import { CoverLetterSheet } from "@/shared/ui/cover-letter-sheet";
 import { DocumentEditorPanes, DocumentEditorStatus, DocumentExport } from "@/shared/ui/document-editor";
 import {
-  DocumentDeleteConfirm, DocumentHead, DocumentLock, DocumentMenu,
-  DocumentRenameError, DocumentSaveStatus, DocumentStartVersion, DocumentTitle, DocumentVersions,
+  DocumentDeleteConfirm, DocumentHead, DocumentLinkedJob, DocumentLock, DocumentMenu,
+  DocumentRenameError, DocumentStartVersion, DocumentTitle, DocumentVersions,
   useDocumentRename,
 } from "@/shared/ui/document-head";
 import { DocumentLoadStatus } from "@/shared/ui/document-workspace";
@@ -61,12 +61,7 @@ function LinkedJob({ jobId }: { jobId: string }) {
     return () => controller.abort();
   }, [encodedId]);
 
-  const label = [job?.company, job?.title].filter(Boolean).join(" · ");
-  return (
-    <div className="letter-meta">
-      <a className="letter-meta-link" href={`/jobs/${encodedId}/review`}>{label || "Linked job"}</a>
-    </div>
-  );
+  return <DocumentLinkedJob jobId={jobId} company={job?.company} title={job?.title} />;
 }
 
 export function CoverLetterEditor({ tag, library }: {
@@ -323,9 +318,10 @@ export function CoverLetterEditor({ tag, library }: {
                 onChange={(value) => void chooseVersion(value)} />
             ) : !browse && <span className="resume-version">{`v${version}`}</span>}
             {(browse || readOnly) && <DocumentLock locked={locked} disabled={preventLock} onClick={() => void toggleLock(locked)} />}
-            {!browse && !readOnly && <DocumentSaveStatus status={draft.status} />}
           </>
         }
+        saveStatus={!browse && !readOnly ? draft.status : undefined}
+        job={meta.jobId ? <LinkedJob key={meta.jobId} jobId={meta.jobId} /> : null}
         actions={
           <>
             <DocumentExport disabled={pending} onPrint={() => printCoverLetter(tag)} />
@@ -356,7 +352,6 @@ export function CoverLetterEditor({ tag, library }: {
           </DocumentDeleteConfirm>
         )}
         {panel === "link" && <DocumentLinkJob currentJob={meta.jobId} onLink={linkJob} onClose={closePanel} />}
-        {meta.jobId && <LinkedJob key={meta.jobId} jobId={meta.jobId} />}
       </DocumentHead>
       {browse ? (
         <>

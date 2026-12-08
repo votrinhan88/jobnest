@@ -782,8 +782,43 @@ describe("resume-preview", () => {
         { text: "b", href: "https://e.com" },
       ]);
     });
+
+    it("keeps a link inside bold text as a bold link", () => {
+      expect(parseInline("**[agent-skills](https://github.com/me/agent-skills/)**")).toEqual([
+        { text: "agent-skills", href: "https://github.com/me/agent-skills/", bold: true },
+      ]);
+    });
+
+    it("keeps a link inside italic text as an italic link", () => {
+      expect(parseInline("*[repo](https://e.com)*")).toEqual([{ text: "repo", href: "https://e.com", italic: true }]);
+    });
+
+    it("bolds the text around a link that sits inside bold text", () => {
+      expect(parseInline("**See [repo](https://e.com) now**")).toEqual([
+        { text: "See ", bold: true },
+        { text: "repo", href: "https://e.com", bold: true },
+        { text: " now", bold: true },
+      ]);
+    });
+
+    it("keeps the text of an unsafe link inside bold text bold", () => {
+      expect(parseInline("**[x](javascript:alert(1))**")).toEqual([{ text: "x", bold: true }]);
+    });
+
+    it("parses bold, italic, and code inside link text", () => {
+      expect(parseInline("[**hello**](https://e.com)")).toEqual([
+        { text: "hello", bold: true, href: "https://e.com" },
+      ]);
+      expect(parseInline("[*hello*](https://e.com)")).toEqual([
+        { text: "hello", italic: true, href: "https://e.com" },
+      ]);
+      expect(parseInline("[`hello`](https://e.com)")).toEqual([
+        { text: "hello", code: true, href: "https://e.com" },
+      ]);
+      expect(parseInline("[**x**](javascript:alert(1))")).toEqual([{ text: "x", bold: true }]);
+    });
   });
-  
+
   describe("splitRow", () => {
     it("splits a line into a left part and a right-aligned part", () => {
       expect(splitRow("Deakin University :: 2022 – 2026")).toEqual(["Deakin University", "2022 – 2026"]);

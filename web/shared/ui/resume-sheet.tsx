@@ -38,8 +38,8 @@ function ContactLine({ text }: { text: string }) {
 
 function Unit({ unit, register }: DocumentUnitProps) {
   const classes = [`resume-block--${unit.kind}`];
-  if (unit.kind === "list-item" && !unit.first) classes.push("resume-block--list-cont");
-  const contact = unit.kind !== "list-item" && unit.contact;
+  if ((unit.kind === "list-item" || unit.kind === "ordered-list-item") && !unit.first) classes.push("resume-block--list-cont");
+  const contact = "contact" in unit && unit.contact;
   if (contact) classes.push("resume-block--contact");
   return <DocumentUnit unit={unit} register={register} className={classes.join(" ")}
     content={contact ? <ContactLine text={unit.text} /> : undefined} />;

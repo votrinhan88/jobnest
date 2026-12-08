@@ -52,18 +52,22 @@ Before committing, all of:
 
 From the repository root:
 
+- Workspace setup: `uv sync && uv run jobnest setup`
+- Web app: `uv run jobnest` (production) or `uv run jobnest --dev`
+- Server management: `uv run jobnest status` and `uv run jobnest stop`
+
 - Full check: `uv run python scripts/dev.py check`
 - Quick loop while iterating (ruff, pytest, tsc, affected web tests; no mypy, eslint, build): `uv run python scripts/dev.py quick`
 - Python lint and type check: `uv run python scripts/dev.py lint`
 - Python tests: `uv run python scripts/dev.py test`
-- Web development server: `uv run python scripts/dev.py dev`
+- Local MCP registration: `uv run python scripts/dev.py mcp-setup`
 
 Python:
 
 - dev env: `uv sync`
 - tests: `uv run python -m pytest` (the bare `uv run pytest` launcher fails on this Windows path)
-- CLI help: `uv run python ./main.py --help`
-- scrape: `uv run python ./main.py --job "..." --location "..." [--save_path ...]`
+- CLI help: `uv run jobnest --help`
+- Scrape: `uv run jobnest scrape --job "..." --location "..." [--save_path ...]`
 
 Web:
 
@@ -81,7 +85,7 @@ Web:
 - Key deps: `python-jobspy`, `geopy`, `pandas`
 - Dev deps: `pytest`, `pytest-mock`
 - Scraping: `src/jobnest/scrape/job_scraper.py` and `src/jobnest/scrape/geocoder.py`. Job identity, upsert and lifecycle live in `src/jobnest/jobs/`. File locking and atomic writes live in `src/jobnest/storage/`.
-- Launchers: `main.py` calls `src/jobnest/cli.py`. `mcp_server.py` calls `src/jobnest/agent/mcp_server.py` (minimal read-only Python MCP stdio fallback, one `search_jobs` tool). Full workspace MCP server lives in `web/mcp/` (`web/dist/jobnest-mcp.mjs`).
+- Launchers. `jobnest` runs `src/jobnest/launcher.py` for setup, server management, scrape, and query. `main.py` calls `src/jobnest/cli.py`. `mcp_server.py` calls `src/jobnest/agent/mcp_server.py` (read-only Python MCP fallback with `search_jobs`). The full MCP server lives in `web/mcp/` (`web/dist/jobnest-mcp.mjs`).
 - Saved job queries: `src/jobnest/jobs/query.py` (filters and `--json` over `jobs.csv`)
 - Direct company boards: `src/jobnest/scrape/ats.py` (Greenhouse, Lever, Ashby and Workday adapters), `main.py --company provider:board[:Name]`
 

@@ -511,7 +511,7 @@ class JobScraper(IdentityMixin, UpsertMixin, LifecycleMixin):
                 if isinstance(page_warnings, dict):
                     page_warnings = page_warnings.get(site, [])
                 blocked = sum(
-                    bool(re.search(r"\b(?:429|999|authwall|login|checkpoint)\b", str(message), re.I))
+                    bool(re.search(r"\b(?:429|999|authwall|login|checkpoint|blocked)\b", str(message), re.I))
                     for message in (page_warnings or [])
                 )
                 df = self.clean_job_list(df)
